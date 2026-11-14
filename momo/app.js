@@ -30,6 +30,8 @@
   let currentView = "home";
   // Where the child is in the menu: subject → category → games.
   let menu = { subject: "deutsch", category: null };
+  // The game offered by the big "Spielen" button (see C.recommendedGame).
+  let suggestion = null;
   let activeMilliseconds = 0;
   let lastTick = Date.now();
   let pauseSuggested = false;
@@ -400,9 +402,10 @@
     $("#home-momo-says").textContent = G.petMessage(state, now);
     const title = C.GRADES.find((x) => x.id === grade).title;
     $("#home-grid-title").innerHTML = `Was möchtest du üben? <small class="grade-chip">${title}</small>`;
-    const next = C.ACTIVITIES.find(
-      (activity) => activity.id === C.recommendedGame(state),
-    );
+    // Drawn once per visit of the home screen (it re-renders often), and
+    // again after every game, so the button offers a different game each time.
+    if (!suggestion || !C.isOpen(suggestion, grade, state)) suggestion = C.recommendedGame(state);
+    const next = C.ACTIVITIES.find((activity) => activity.id === suggestion);
     $("#start-button").dataset.activity = next.id;
     $("#start-button").innerHTML =
       `<span aria-hidden="true">▶</span> Spielen<small>${next.icon} ${next.title}</small>`;
@@ -472,6 +475,8 @@
       mistakes: 0,
     };
     lastTick = Date.now();
+    // Back on the home screen, "Spielen" offers another game.
+    suggestion = null;
     save((latest) => {
       latest.lastPlayed[mode] = Date.now();
     });
@@ -544,8 +549,9 @@
         );
     }
   }
+  const taskSpeech = () => game.speech ?? game.question.speech;
   function speakTask(button = null) {
-    speak([instruction().speech, game.question.speech], button);
+    speak([instruction().speech, taskSpeech()], button);
   }
   function nextTask() {
     stopSpeech();
@@ -559,6 +565,8 @@
     game.wrongPicks = [];
     game.swaps = 0;
     game.built = game.question.start ? { ...game.question.start } : null;
+    // Games with several steps (dot pictures) speak the step that is asked now.
+    game.speech = null;
     game.tapLaut = null;
     game.taskStart = Date.now();
     setFeedback("", "");
@@ -621,7 +629,8 @@
       task.innerHTML = `<div class="order-slots" aria-label="Deine Reihe">${[...q.answer].map((_, i) => `<div class="order-slot" aria-label="Platz ${i + 1}, noch leer"><span>${i + 1}</span></div>`).join("")}</div><div class="order-cards">${q.cards.map((letter) => letterButton(letter)).join("")}</div>${abcHelp(q.help)}`;
     } else if (viewFor(mode)) {
       task.innerHTML = viewFor(mode).markup(q, listenButton);
-      if (mode === "build") {
+      // Laying tens and ones, or rows and beads on the bead frame.
+      if (mode === "build" || (mode === "abacus" && q.start)) {
         M.renderBuilt(task, game.built, false);
         $$("#task-area [data-build]").forEach((button) =>
           button.addEventListener("click", () => {
@@ -687,7 +696,7 @@
       speak(q.solution, $("#solution-listen")),
     );
     $("#content-listen")?.addEventListener("click", () =>
-      speak(q.speech, $("#content-listen")),
+      speak(taskSpeech(), $("#content-listen")),
     );
     $$("#task-area [data-answer]").forEach((button) =>
       button.addEventListener("click", () => answer(button.dataset.answer, button)),
@@ -733,6 +742,19 @@
       button.disabled = true;
       if (game.filled.length === sequence.length) return solved();
       $("#task-area [data-answer]:not(:disabled)")?.focus({ preventScroll: true });
+      return;
+    }
+    if (game.mode === "dots") {
+      // Dot pictures: the results in the order of the tasks, one line per dot.
+      const index = game.filled.length;
+      if (letter !== q.order[index]) return mistake(null, button, letter);
+      game.filled.push(letter);
+      M.dotStep($("#task-area"), q, index);
+      if (game.filled.length === q.order.length) return solved();
+      setFeedback("", "");
+      // Listening again and the help after a mistake are about the next task now.
+      game.speech = q.tasks[index + 1].speech;
+      autoSpeak(game.speech);
       return;
     }
     if (game.mode === "missing") {
@@ -864,7 +886,7 @@
     } else if (viewFor(game.mode)) {
       const hint = viewFor(game.mode).hint(q, n, picked, $("#task-area"), game.built);
       setFeedback(hint.text, "try-again");
-      autoSpeak([hint.speech, hint.replay !== undefined ? hint.replay : q.speech]);
+      autoSpeak([hint.speech, hint.replay !== undefined ? hint.replay : taskSpeech()]);
       return;
     } else if (game.mode === "blend") {
       // Shorter pauses melt the sounds together.

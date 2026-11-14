@@ -188,6 +188,81 @@
   function placeChips(tens, ones) {
     return `<span class="place-chip tens"><strong>${tens}</strong> Z</span><span class="place-chip ones"><strong>${ones}</strong> E</span>`;
   }
+  /*
+   * The bead frame (Rechenrahmen): ten beads per row, pushed beads on the
+   * left. Two colours in blocks of five (the lower half of a hundred frame
+   * swapped, as on the workbook page); "add" beads (24 + 3) come after a small
+   * gap in yellow. "mark" lights up the beads of the unfinished row that go
+   * away ("take") or still have to come ("need"). Row labels 10, 20 … are help.
+   */
+  function abacusSvg({ rows, beads, add = 0, mark = null }) {
+    const left = 24;
+    const width = left + 246;
+    const height = rows * 12 + 8;
+    const open = beads % 10 ? Math.floor(beads / 10) : -1;
+    let out = "";
+    for (let r = 0; r < rows; r++) {
+      const y = 10 + r * 12;
+      out += `<text class="abacus-label" x="${left - 5}" y="${y + 3.5}">${(r + 1) * 10}</text>`;
+      out += `<line class="abacus-rail" x1="${left}" y1="${y}" x2="${width - 2}" y2="${y}"/>`;
+      for (let i = 0; i < 10; i++) {
+        const index = r * 10 + i;
+        const pushed = index < beads + add;
+        const added = index >= beads && pushed;
+        const x = pushed
+          ? left + 6 + i * 10 + (added && add ? 4 : 0)
+          : width - 8 - (9 - i) * 10;
+        const swap = rows === 10 && r >= 5;
+        const cls = [
+          "bead",
+          (i < 5) !== swap ? "c1" : "c2",
+          added ? "add" : "",
+          mark === "take" && r === open && pushed ? "take" : "",
+          mark === "need" && r === open && !pushed ? "need" : "",
+        ]
+          .filter(Boolean)
+          .join(" ");
+        out += `<circle class="${cls}" cx="${x}" cy="${y}" r="4.7"/>`;
+      }
+    }
+    return `<svg class="abacus" viewBox="0 0 ${width} ${height}" role="img" aria-label="Rechenrahmen"><rect class="abacus-frame" x="${left - 2}" y="2" width="${width - left}" height="${height - 4}" rx="4"/>${out}</svg>`;
+  }
+  // The dot picture: tasks in a row, the dots as buttons on a square board.
+  function dotsMarkup(q, listen) {
+    const tasks = q.tasks
+      .map((task, i) => `<li class="dot-task${i ? "" : " current"}" data-task="${i}">${task.text} = <span class="dot-result">?</span></li>`)
+      .join("");
+    const points = q.path.map(([x, y]) => `${x},${y}`).join(" ");
+    const dots = q.dots
+      .map((dot) => `<button class="dot-point" data-answer="${dot.value}" style="left:${dot.x}%;top:${dot.y}%" aria-label="${dot.value}">${dot.value}</button>`)
+      .join("");
+    return `<ol class="dot-tasks">${tasks}</ol>${listen("Aufgabe anhören")}<div class="dot-board" role="group" aria-label="Punktebild"><svg class="dot-lines" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><polygon class="dot-fill" points="${points}"/></svg><span class="dot-picture" aria-hidden="true">${q.icon}</span>${dots}</div><p class="math-help" id="math-help" hidden></p>`;
+  }
+  /*
+   * A right dot: the task shows its result, a line joins the previous result,
+   * and the next task lights up. The last dot closes the shape.
+   */
+  function dotStep(root, q, index) {
+    const task = root.querySelector(`.dot-task[data-task="${index}"]`);
+    task.classList.replace("current", "done");
+    task.querySelector(".dot-result").textContent = q.order[index];
+    root.querySelector(`.dot-task[data-task="${index + 1}"]`)?.classList.add("current");
+    const dot = root.querySelector(`.dot-point[data-answer="${q.order[index]}"]`);
+    dot.classList.add("done");
+    dot.disabled = true;
+    const svg = root.querySelector(".dot-lines");
+    const line = (from, to) =>
+      svg.insertAdjacentHTML(
+        "beforeend",
+        `<line class="dot-line" x1="${from[0]}" y1="${from[1]}" x2="${to[0]}" y2="${to[1]}" vector-effect="non-scaling-stroke"/>`,
+      );
+    if (index > 0) line(q.path[index - 1], q.path[index]);
+    if (index === q.order.length - 1) {
+      line(q.path[index], q.path[0]);
+      root.querySelector(".dot-board").classList.add("finished");
+    }
+    root.querySelector("#math-help").hidden = true;
+  }
 
   /* ---------- Big numbers ---------- */
   const P = C.PLACES;
@@ -607,6 +682,30 @@
         );
       case "mix":
         return same(q.gapAt === q.parts.length - 1 ? "Rechne aus." : "Welche Zahl fehlt?");
+      case "abacus":
+        return {
+          read: same("Welche Zahl zeigt der Rechenrahmen?"),
+          set: same("Hör gut zu und schiebe die Zahl am Rechenrahmen."),
+          task: same("Welche Plusaufgabe zeigt der Rechenrahmen? Die gelben Kugeln kommen dazu."),
+          toTen: same(
+            q.up
+              ? "Vor zum Nachbarzehner: Wie viele Kugeln fehlen bis zur vollen Reihe?"
+              : "Zurück zum Nachbarzehner: Wie viele Kugeln musst du wegschieben?",
+          ),
+          pattern: { text: `${q.rule}. Welche Zahl passt auch?`, speech: "Welche Zahl passt auch?" },
+        }[q.ask];
+      case "packets":
+        return same(
+          {
+            sister: "Die kleine Schwester hilft dir. Rechne aus.",
+            plain: "Rechne aus.",
+            continue: "Rechne das Päckchen weiter. Was kommt heraus?",
+            fit: "Welche Aufgabe passt auch in das Päckchen?",
+            gap: "Welche Zahl fehlt im Päckchen?",
+          }[q.ask],
+        );
+      case "dots":
+        return same("Rechne die Aufgaben der Reihe nach. Tippe das Ergebnis im Bild an.");
       case "family":
         return same(
           {
@@ -756,6 +855,35 @@
       }
       case "mix":
         return `${equation(q.parts)}${listen("Aufgabe anhören")}${numberButtons(q.choices)}<p class="math-help" id="math-help" hidden></p>`;
+      case "abacus": {
+        const frame = `<div class="abacus-wrap" id="abacus-frame">${abacusSvg({ rows: q.rows, beads: q.ask === "set" ? 0 : q.beads, add: q.add || 0 })}</div>`;
+        const helpBox = '<p class="math-help" id="math-help" hidden></p>';
+        if (q.ask === "set") {
+          const control = (place, title, noun) =>
+            `<div class="abacus-control"><span class="abacus-control-title">${title}</span><span class="place-count" id="count-${place}" hidden></span><span class="place-buttons"><button class="step-button" data-build="${place}" data-step="-1" aria-label="${noun} zurückschieben">−</button><button class="step-button" data-build="${place}" data-step="1" aria-label="${noun} schieben">+</button></span></div>`;
+          return `<div class="number-target" aria-hidden="true">${q.number}</div>${listen("Zahl anhören")}${frame}<div class="abacus-controls">${control("tens", "Volle Reihen", "Eine Reihe")}${control("ones", "Kugeln", "Eine Kugel")}</div>${helpBox}<button id="build-done" class="button primary build-done">✓ Fertig</button>`;
+        }
+        if (q.ask === "task")
+          return `${frame}<div class="equation">${gap}</div>${numberButtons(q.choices, q.say, {}, "expression")}${helpBox}`;
+        if (q.ask === "toTen")
+          return `${frame}${equation(q.parts)}${listen("Aufgabe anhören")}${numberButtons(q.choices)}${helpBox}`;
+        if (q.ask === "pattern") {
+          const example = abacusSvg({ rows: q.rows, beads: q.examples[0], mark: q.back ? "take" : "need" });
+          return `<div class="number-row">${q.examples.map((n) => tile(n)).join("")}${tile("", { hole: true })}</div>${listen("Regel anhören")}${numberButtons(q.choices)}<div class="math-help" id="math-help" hidden><div class="abacus-wrap">${example}</div><p id="pattern-note"></p></div>`;
+        }
+        return `${frame}${numberButtons(q.choices)}${helpBox}`;
+      }
+      case "packets": {
+        const known = q.known ? `<p class="equation known">${q.known.text}</p>` : "";
+        const helpBox = '<p class="math-help" id="math-help" hidden></p>';
+        if (!q.rows) return `${known}${equation(q.parts)}${listen("Aufgabe anhören")}${numberButtons(q.choices)}${helpBox}`;
+        const rows = q.rows.map((parts) => `<div class="packet-row">${parts.map((part) => (part === null ? gap : part)).join(" ")}</div>`);
+        if (q.ask === "fit") rows.push(`<div class="packet-row">${gap}</div>`);
+        const answers = q.ask === "fit" ? numberButtons(q.choices, q.say, {}, "expression") : numberButtons(q.choices);
+        return `<div class="packet" role="group" aria-label="Päckchen">${rows.join("")}</div>${listen("Päckchen anhören")}${answers}${helpBox}`;
+      }
+      case "dots":
+        return dotsMarkup(q, listen);
       case "complete": {
         // Up to 100 the help is the steps over the next full ten.
         if (q.target > 20)
@@ -894,6 +1022,18 @@
   function renderBuilt(root, built, answered) {
     const { tens, ones } = built;
     const pieces = (count, cls) => `<span class="${cls}"></span>`.repeat(count);
+    // The bead frame: tens are full rows, ones single beads (at most 99).
+    const frame = root.querySelector("#abacus-frame");
+    if (frame) {
+      frame.innerHTML = abacusSvg({ rows: 10, beads: tens * 10 + ones });
+      root.querySelector("#count-tens").textContent = tens;
+      root.querySelector("#count-ones").textContent = ones;
+      for (const button of root.querySelectorAll("[data-build]")) {
+        const value = built[button.dataset.build];
+        button.disabled = answered || (button.dataset.step === "1" ? value >= 9 : value <= 0);
+      }
+      return;
+    }
     root.querySelector("#built-tens").innerHTML = `<span class="rods">${pieces(tens, "rod")}</span>`;
     root.querySelector("#built-ones").innerHTML = `<span class="cubes">${pieces(ones, "cube")}</span>`;
     root.querySelector("#count-tens").textContent = tens;
@@ -934,7 +1074,7 @@
 
   /* ---------- Stepped help ---------- */
   function namedPick(q, picked) {
-    if (picked == null || q.mode === "build" || q.mode === "lay") return null;
+    if (picked == null || q.mode === "build" || q.mode === "lay" || q.start) return null;
     if (["tenfold", "placetable"].includes(q.mode) && /^\d+$/.test(picked))
       return { text: `${F(Number(picked))} passt nicht.`, speech: `${capitalize(W(Number(picked)))} passt nicht.` };
     if (q.mode === "sort")
@@ -1110,7 +1250,12 @@
       case "blitz":
         return blitzTip(q, n, { showAll, help });
       case "mix":
+      case "packets":
         return stepsTip(q, n, { help });
+      case "abacus":
+        return abacusTip(q, n, { find, help, built });
+      case "dots":
+        return dotsTip(q, { find, help });
       case "complete":
         return q.tip ? stepsTip(q, n, { help }) : completeTip(q, n, { help });
       case "double":
@@ -1390,6 +1535,82 @@
     // The help box shows the steps; Momo reads them aloud.
     return { text: "Schau auf die Hilfe.", speech: `Schau: ${lower(shown.speech)}` };
   }
+  // "4 volle Reihen und 1 Kugel"; spoken (say = W) "vier volle Reihen und eine Kugel".
+  const rowsText = (n, say = null) => (n === 1 ? `${say ? "eine" : "1"} volle Reihe` : `${say ? say(n) : n} volle Reihen`);
+  const beadsText = (n, say = null) => (n === 1 ? `${say ? "eine" : "1"} Kugel` : `${say ? say(n) : n} Kugeln`);
+  const frameParts = (n, say = null) =>
+    [Math.floor(n / 10) && rowsText(Math.floor(n / 10), say), n % 10 && beadsText(n % 10, say)].filter(Boolean).join(" und ");
+  // Bead frame: count rows first, then row labels, then the counts in words.
+  function abacusTip(q, n, { find, help, built }) {
+    const labels = () => find("#abacus-frame .abacus")?.classList.add("labeled");
+    if (q.ask === "set") {
+      if (n === 1) return same("Das passt noch nicht. Stimmen die vollen Reihen? Stimmen die einzelnen Kugeln?");
+      find("#count-tens").hidden = false;
+      find("#count-ones").hidden = false;
+      if (n === 2) {
+        const place = built.tens !== q.target.tens ? "tens" : "ones";
+        const few = built[place] < q.target[place];
+        return same(`Bei den ${place === "tens" ? "vollen Reihen" : "Kugeln"} sind es noch zu ${few ? "wenige" : "viele"}.`);
+      }
+      help(`${q.number} = ${frameParts(q.number)}`);
+      return { text: "Schau: So viel brauchst du.", speech: `Du brauchst ${frameParts(q.number, W)}.` };
+    }
+    if (q.ask === "pattern") {
+      const way = q.back ? "zurück" : "vor";
+      const [first, second] = q.examples;
+      const ten = q.back ? first - q.k : first + q.k;
+      if (n === 1)
+        return saidShown(`${first} ${q.back ? "−" : "+"} ${q.k} = ${ten}. Prüfe jede Zahl: Ist es auch ${q.k} ${way} zum Nachbarzehner?`);
+      help();
+      const note = find("#pattern-note");
+      if (n === 2) {
+        note.textContent = `${first}: Die leuchtenden Kugeln ${q.back ? "gehen weg" : "kommen dazu"}.`;
+        return same("Schau auf den Rechenrahmen und achte auf die Einer.");
+      }
+      const ones = first % 10;
+      note.textContent = `${first} und ${second} haben ${ones} Einer.`;
+      return same(`Achte auf die Einer: ${first} und ${second} haben beide ${ones} Einer.`);
+    }
+    if (q.ask === "toTen") {
+      if (n === 1)
+        return same(
+          q.up
+            ? "Schau auf die letzte Reihe: Wie viele Kugeln fehlen noch, bis sie voll ist?"
+            : "Schau auf die letzte Reihe: Die Kugeln dort schiebst du zurück.",
+        );
+      find("#abacus-frame").innerHTML = abacusSvg({ rows: q.rows, beads: q.beads, mark: q.up ? "need" : "take" });
+      labels();
+      return same("Zähle die leuchtenden Kugeln: 1, 2, 3 …");
+    }
+    if (q.ask === "task") {
+      if (n === 1) return same("Zähle erst alle Kugeln vor den gelben. Dann zähle die gelben Kugeln.");
+      labels();
+      if (n === 2) return same("Die Zahlen am Rand zählen die vollen Reihen.");
+      help(`Gelb: ${beadsText(q.b)}`);
+      return same("Wie viele Kugeln sind vor den gelben?");
+    }
+    // read
+    if (n === 1)
+      return same(
+        q.rows === 2
+          ? "Eine volle Reihe sind 10 Kugeln. Zähle dann die einzelnen Kugeln dazu."
+          : "Zähle zuerst die vollen Reihen: 10, 20, 30 … Dann die einzelnen Kugeln.",
+      );
+    labels();
+    if (n === 2) return same("Die Zahlen am Rand zählen die vollen Reihen. Zähle die Kugeln danach dazu.");
+    help(frameParts(q.beads));
+    return { text: "Schau: So viele volle Reihen und Kugeln sind es.", speech: `Das sind ${frameParts(q.beads, W)}.` };
+  }
+  // Dot pictures: help for the task that is asked now, counted per task.
+  function dotsTip(q, { find, help }) {
+    const current = find(".dot-task.current");
+    const task = q.tasks[Number(current.dataset.task)];
+    const misses = Number(current.dataset.miss || 0) + 1;
+    current.dataset.miss = misses;
+    if (misses === 1) return task.tip;
+    help(task.help.text);
+    return { text: "Schau auf die Hilfe.", speech: `Schau: ${lower(task.help.speech)}` };
+  }
   function completeTip(q, n, { help }) {
     const small = q.target === 20 && q.a < 10;
     if (n === 1)
@@ -1572,5 +1793,5 @@
     return same("Zähle die Dinge in den hellen Feldern.");
   }
 
-  window.WieseMath = { instruction, markup, renderBuilt, renderLaid, layNote, reveal, hint };
+  window.WieseMath = { instruction, markup, renderBuilt, renderLaid, layNote, reveal, hint, dotStep };
 })();

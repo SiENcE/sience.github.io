@@ -96,6 +96,9 @@
     { id: "double", icon: "🦋", title: "Doppelt und halb", color: "lavender", grades: { 2: 0, 3: 6 } },
     { id: "family", icon: "🔄", title: "Tausch und Umkehr", color: "peach", grades: { 2: 0 } },
     { id: "mix", icon: "🔀", title: "Rechen-Mix", color: "yellow", grades: { 3: 0 } },
+    { id: "abacus", icon: "🧮", title: "Rechenrahmen", color: "lavender", grades: { 1: 0, 2: 2 } },
+    { id: "packets", icon: "🎁", title: "Rechen-Päckchen", color: "mint", grades: { 1: 0, 2: 1 } },
+    { id: "dots", icon: "✏️", title: "Punktebild", color: "peach", grades: { 1: 0, 2: 1 } },
     { id: "column", icon: "🧾", title: "Schriftlich rechnen", color: "sky", grades: { 3: 0, 4: 4 } },
     { id: "units", icon: "📏", title: "Umrechnen", color: "peach", grades: { 3: 0, 4: 4 } },
     { id: "money", icon: "🪙", title: "Geld zählen", color: "yellow", grades: { 1: 0, 2: 1 } },
@@ -184,7 +187,7 @@
       title: "Zehner und Einer",
       report: "Zehner & Einer",
       color: "sky",
-      games: ["bundle", "place", "build"],
+      games: ["bundle", "place", "build", "abacus"],
     },
     {
       id: "space",
@@ -229,7 +232,7 @@
       title: "Rechnen",
       report: "Rechnen",
       color: "rose",
-      games: ["calc", "cross", "mix", "column"],
+      games: ["calc", "cross", "packets", "dots", "mix", "column"],
     },
     {
       id: "times",
@@ -886,6 +889,38 @@
       { ops: ["plusGap", "minusGap"], choices: 4, label: "Plus und Minus mit Platzhaltern: 34 + _ = 61" },
       { ops: ["plus", "minus", "times", "divide"], choices: 4, label: "Alle Rechenoperationen" },
       { ops: ["plusGap", "minusGap", "timesGap", "divGap"], choices: 4, label: "Alle Rechenoperationen mit Platzhaltern" },
+    ],
+    // The bead frame (Rechenrahmen): 2 rows (20) or 10 rows (100) of ten beads.
+    abacus: [
+      { asks: ["read"], max: 20, choices: 3, label: "Zahl ablesen bis 20" },
+      { asks: ["task"], max: 20, choices: 3, label: "Aufgabe ablesen bis 20: 4 + 3" },
+      { asks: ["read"], max: 100, choices: 4, label: "Zahl ablesen bis 100" },
+      { asks: ["set"], max: 100, label: "Zahl einstellen" },
+      { asks: ["task"], max: 100, choices: 4, label: "Aufgabe ablesen bis 100: 24 + 3" },
+      { asks: ["toTen"], max: 100, choices: 4, label: "zurück und vor zum Nachbarzehner: 46 − 6, 46 + 4" },
+      { asks: ["pattern"], max: 100, choices: 4, label: "Welche Zahl passt? Immer 2 zurück zum Nachbarzehner" },
+      { asks: ["read", "set", "task", "toTen", "pattern"], max: 100, choices: 4, label: "alles gemischt" },
+    ],
+    // Packets of tasks (Päckchen): the small sister 4 + 3 helps with 34 + 3.
+    packets: [
+      { asks: ["sister"], ops: ["+", "-"], max: 20, choices: 3, label: "Schwesteraufgabe bis 20: 3 + 4 → 13 + 4" },
+      { asks: ["sister"], ops: ["+"], choices: 3, label: "kleine Schwester: 4 + 3 = 7 → 34 + 3" },
+      { asks: ["sister"], ops: ["-"], choices: 3, label: "kleine Schwester minus: 7 − 5 = 2 → 37 − 5" },
+      { asks: ["plain"], ops: ["+", "-"], choices: 4, label: "ohne Schwester: 34 + 3, 37 − 5" },
+      { asks: ["continue"], ops: ["+", "-"], choices: 4, label: "Päckchen rechnen: 5 + 4, 15 + 4, 35 + 4" },
+      { asks: ["fit"], ops: ["+", "-"], choices: 4, label: "Welche Aufgabe passt ins Päckchen?" },
+      { asks: ["gap"], ops: ["+", "-"], choices: 4, label: "Päckchen mit Lücke: _ + 6 = 77" },
+      { asks: ["plain", "continue", "fit", "gap"], ops: ["+", "-"], choices: 4, label: "alles gemischt" },
+    ],
+    // Dot-to-dot pictures: the results of five tasks, joined in order.
+    dots: [
+      { ops: ["+", "-"], max: 20, choices: 7, label: "bis 20: 12 + 3, 17 − 4" },
+      { ops: ["+"], choices: 7, label: "plus bis 100: 34 + 3" },
+      { ops: ["-"], choices: 7, label: "minus bis 100: 37 − 5" },
+      { ops: ["+", "-"], choices: 8, label: "plus und minus" },
+      { ops: ["N+T", "N-T"], choices: 8, label: "mit Zehnern: 34 + 20, 57 − 30" },
+      { ops: ["cross+", "cross-"], choices: 8, label: "über den Zehner: 38 + 5, 52 − 7" },
+      { ops: ["+", "-", "N+T", "N-T", "cross+", "cross-"], choices: 8, label: "alles gemischt" },
     ],
     // Swapped tasks and inverse tasks: find them, then use them.
     family: [
@@ -3991,6 +4026,454 @@
     };
   }
 
+  // 47 → 74; null when the swap gives no other two-digit number (40, 44).
+  const swapDigits = (n) =>
+    n >= 10 && n < 100 && n % 10 && n % 10 !== Math.floor(n / 10) ? (n % 10) * 10 + Math.floor(n / 10) : null;
+  // Expression cards ("24 + 3"): the answer, the first wrong ones, spoken twins.
+  function offerTerms(answer, wrong, count, random) {
+    const others = [...new Set(wrong)].filter((x) => x && x !== answer).slice(0, count - 1);
+    const choices = shuffle([answer, ...others], random);
+    return { answer, choices, say: Object.fromEntries(choices.map((x) => [x, mathWords(x)])) };
+  }
+  const rowsWord = (n) => (n === 1 ? "eine volle Reihe" : `${n} volle Reihen`);
+  const beadsWord = (n) => (n === 1 ? "eine Kugel" : `${n} Kugeln`);
+  // "46 sind 4 volle Reihen und 6 Kugeln." – on the bead frame a ten is a row.
+  function abacusExplain(n) {
+    const { tens, ones } = placeOf(n);
+    const parts = [tens && rowsWord(tens), ones && beadsWord(ones)].filter(Boolean).join(" und ");
+    return {
+      text: tens && ones ? `${n} = ${tens} Zehner und ${ones} Einer: ${parts}.` : `${n}: ${parts}.`,
+      speech: `${capitalize(numberWord(n))} sind ${parts.replace(/\d+/g, (x) => numberWord(Number(x)))}.`,
+    };
+  }
+  /*
+   * The bead frame (Rechenrahmen): ten beads per row, 2 rows up to 20 and 10
+   * rows up to 100. "beads" are pushed to the left, "add" more come after them
+   * (24 + 3). Reading, setting (like "build": tens = rows, ones = beads),
+   * reading a task, back and on to the next full ten, and the pattern "always
+   * 2 back to the next full ten" (32, 22, 62).
+   */
+  function generateAbacus(config, random) {
+    const ask = pick(config.asks, random);
+    const max = config.max;
+    const rows = max / 10;
+    const d = (min, top) => between(min, top, random);
+    if (ask === "read") {
+      const n = max === 20 ? d(3, 20) : d(11, 99);
+      // Slips: one bead off, a row off, five off (one colour block), swapped digits.
+      const forced = (max === 20 ? [n < 20 ? n + 1 : n - 1] : [swapDigits(n), n + 10]).filter((x) => x <= max);
+      return {
+        ask,
+        rows,
+        beads: n,
+        number: n,
+        answer: String(n),
+        key: `read|${n}`,
+        choices: numberOptions(n, forced, [n - 1, n + 1, n - 10, n + 10, n - 5, n + 5], config.choices, random, [], max),
+        explain: abacusExplain(n),
+        cue: "Vorlesen: Wie viele Kugeln sind nach links geschoben?",
+      };
+    }
+    if (ask === "set") {
+      const n = d(11, 99);
+      return {
+        ask,
+        rows,
+        number: n,
+        answer: String(n),
+        key: `set|${n}`,
+        start: { tens: 0, ones: 0 },
+        target: placeOf(n),
+        speech: numberWord(n),
+        explain: abacusExplain(n),
+        cue: `Vorlesen: ${n}`,
+      };
+    }
+    if (ask === "task") {
+      // The second number stays in the same row: no crossing of the ten.
+      let a;
+      do a = max === 20 ? d(1, 19) : d(11, 89);
+      while (a % 10 === 0);
+      const b = d(1, Math.min(9, 10 - (a % 10)));
+      const term = (x, y) => (x >= 1 && y >= 1 && x + y <= max ? `${x} + ${y}` : null);
+      // Slips: one bead of either part miscounted, a row too many or too few,
+      // the first number with swapped digits.
+      const wrong =
+        max === 20
+          ? [
+              ...shuffle([term(a, b + 1), term(a + 1, b), term(a, b - 1), term(a - 1, b)], random),
+              ...shuffle([term(a - 10, b), term(a + 10, b), term(a - 2, b), term(a, b + 2)], random),
+            ]
+          : [
+              ...shuffle([term(a + 10, b), term(a - 10, b), term(swapDigits(a), b)], random).slice(0, 2),
+              ...shuffle([term(a, b + 1), term(a + 1, b), term(a, b - 1), term(a - 1, b)], random),
+            ];
+      return {
+        ask,
+        rows,
+        beads: a,
+        add: b,
+        a,
+        b,
+        key: `task|${a}+${b}`,
+        ...offerTerms(`${a} + ${b}`, wrong, config.choices, random),
+        explain: said(`${a} + ${b} = ${a + b}.`),
+        cue: "Vorlesen: Welche Plusaufgabe zeigt der Rechenrahmen?",
+      };
+    }
+    if (ask === "toTen") {
+      let n;
+      do n = d(11, 99);
+      while (n % 10 === 0);
+      const ones = n % 10;
+      const up = random() < 0.5;
+      const target = up ? n - ones + 10 : n - ones;
+      const answer = up ? 10 - ones : ones;
+      const sign = up ? "+" : "−";
+      return {
+        ask,
+        rows,
+        beads: n,
+        up,
+        parts: [n, sign, null, "=", target],
+        number: answer,
+        answer: String(answer),
+        key: `toTen|${n}|${up}`,
+        // Slip: the way in the other direction (4 instead of 6).
+        choices: numberOptions(answer, [up ? ones : 10 - ones], [answer + 1, answer - 1, 10, answer + 2], config.choices, random, [], 10),
+        speech: mathWords(`${n} ${sign} ? = ${target}`),
+        explain: said(`${n} ${sign} ${answer} = ${target}.`),
+        cue: `Vorlesen: ${n} ${sign} ? = ${target}`,
+      };
+    }
+    // pattern: "always 2 back to the next full ten" – all numbers ending in 2.
+    const k = d(1, 4);
+    const back = random() < 0.5;
+    const ones = back ? k : 10 - k;
+    // The tens digit of the answer differs from its ones, so its swap never fits.
+    const tens = shuffle([1, 2, 3, 4, 5, 6, 7, 8, 9].filter((x) => x !== ones), random).slice(0, 3);
+    const [first, second, n] = tens.map((t) => t * 10 + ones);
+    const way = back ? "zurück" : "vor";
+    const rule = `Immer ${k} ${way} zum Nachbarzehner`;
+    return {
+      ask,
+      rows,
+      k,
+      back,
+      examples: [first, second],
+      rule,
+      beads: first,
+      number: n,
+      answer: String(n),
+      key: `pattern|${n}`,
+      // Slips: the other direction (38 for 32), swapped digits, one off.
+      choices: numberOptions(
+        n,
+        [n - ones + (10 - ones), swapDigits(n)],
+        [n + 1, n - 1],
+        config.choices,
+        random,
+        [first, second],
+        99,
+      ),
+      speech: `${rule.replace(/\d+/, (x) => numberWord(Number(x)))}: ${numberWord(first)}, ${numberWord(second)}.`,
+      explain: back ? said(`${n} − ${k} = ${n - k}.`) : said(`${n} + ${k} = ${n + k}.`),
+      cue: `Vorlesen: ${rule}: ${first}, ${second} – welche Zahl passt?`,
+    };
+  }
+
+  // A small sister without crossing the ten: 4 + 3 = 7, 7 − 5 = 2.
+  function sisterPair(minus, random) {
+    const s = minus ? between(2, 9, random) : between(1, 8, random);
+    const b = minus ? between(1, s - 1, random) : between(1, 9 - s, random);
+    return { s, b, r: minus ? s - b : s + b, sign: minus ? "−" : "+" };
+  }
+  /*
+   * Päckchen: tasks that share their ones (5 + 4, 15 + 4, 35 + 4). The small
+   * sister 4 + 3 = 7 helps with 34 + 3; whole packets are continued, a fitting
+   * task is found, or the first number of a task is missing.
+   */
+  function generatePackets(config, random) {
+    const ask = pick(config.asks, random);
+    const minus = pick(config.ops, random) === "-";
+    const { s, b, r, sign } = sisterPair(minus, random);
+    const other = minus ? "+" : "−";
+    const row = (tens, gapAt = null) => {
+      const parts = [tens + s, sign, b, "=", tens + r];
+      if (gapAt != null) parts[gapAt] = null;
+      return parts;
+    };
+    const text = (parts) => parts.map((x) => (x === null ? "?" : x)).join(" ");
+    const swap = (n) => swapDigits(n);
+    if (ask === "sister" || ask === "plain") {
+      const T = config.max === 20 ? 10 : 10 * between(2, 9, random);
+      const a = T + s;
+      const result = T + r;
+      const known = `${s} ${sign} ${b} = ${r}`;
+      const sister = ask === "sister";
+      return {
+        ask,
+        a,
+        b,
+        minus,
+        known: sister ? said(known) : null,
+        parts: [a, sign, b, "=", null],
+        number: result,
+        answer: String(result),
+        key: `${ask}|${a}${sign}${b}`,
+        // Slips: a ten too many or too few, swapped digits, the other sign;
+        // without the sister also the tens forgotten (34 + 3 = 7).
+        choices: numberOptions(
+          result,
+          (sister ? [result + 10, swap(result)] : [r, swap(result)]).filter((x) => x <= (config.max || 100)),
+          [result - 10, result + 10, result + 1, result - 1, minus ? a + b : a - b],
+          config.choices,
+          random,
+          [],
+          config.max || 100,
+        ),
+        speech: sister
+          ? `${mathSpeech(known)}. Und ${mathWords(`${a} ${sign} ${b}`)}?`
+          : mathWords(`${a} ${sign} ${b}`),
+        tip: sister
+          ? said("Die Einer rechnest du wie bei der kleinen Schwester. Die Zehner bleiben gleich.")
+          : said("Rechne erst mit den Einern. Die Zehner bleiben gleich."),
+        help: said(sister ? `${a} = ${T} + ${s}. Rechne ${s} ${sign} ${b}.` : `Die kleine Schwester: ${s} ${sign} ${b} = ${r}.`),
+        help2: said(`${s} ${sign} ${b} = ${r}. ${T === 10 ? "Dazu kommt ein Zehner." : `Dazu kommen ${T / 10} Zehner.`}`),
+        explain: said(`${known}, also ${a} ${sign} ${b} = ${result}.`),
+        cue: `Vorlesen: ${sister ? `${known}. ` : ""}${a} ${sign} ${b} = ?`,
+      };
+    }
+    // Packets start with the small sister; the tens grow from task to task.
+    const [t2, t3, t4] = [...shuffle([1, 2, 3, 4, 5, 6, 7, 8, 9], random).slice(0, 3)].sort((x, y) => x - y).map((t) => 10 * t);
+    const shown = [row(0), row(t2), row(t3)];
+    const spoken = (rows) => rows.map((parts) => `${mathSpeech(text(parts))}${parts.includes(null) ? "?" : "."}`).join(" ");
+    const base = {
+      ask,
+      minus,
+      s,
+      b,
+      tip: said("Schau genau: Was bleibt in jeder Aufgabe gleich? Was ändert sich?"),
+      help: said(`In jeder Aufgabe rechnest du hinten ${s} ${sign} ${b} = ${r}. Nur die Zehner ändern sich.`),
+    };
+    if (ask === "continue") {
+      const result = t3 + r;
+      const rows = [row(0), row(t2), row(t3, 4)];
+      return {
+        ...base,
+        rows,
+        number: result,
+        answer: String(result),
+        key: `continue|${text(rows[2])}`,
+        // Slips: the packet continued by one ten (19 → 29), a ten off, the other sign.
+        choices: numberOptions(
+          result,
+          [t2 + r + 10, result + 10].filter((x) => x <= 100),
+          [result - 10, result + 1, result - 1, minus ? t3 + s + b : t3 + s - b],
+          config.choices,
+          random,
+          [],
+          100,
+        ),
+        speech: spoken(rows),
+        help2: said(`${s} ${sign} ${b} = ${r}. Dazu kommen ${t3 / 10} Zehner.`),
+        explain: said(`${t3 + s} ${sign} ${b} = ${result}. Hinten immer ${s} ${sign} ${b} = ${r}.`),
+        cue: `Vorlesen: ${rows.map(text).join(", ")}`,
+      };
+    }
+    if (ask === "fit") {
+      const a = t4 + s;
+      const term = (x, op, y) => (x >= 1 && y >= 1 && x <= 99 ? `${x} ${op} ${y}` : null);
+      const near = (x) => (x % 10 < 9 ? x + 1 : x - 1);
+      // Wrong: other ones in the first number, another second number, the other sign.
+      const wrong = shuffle([term(near(a), sign, b), term(a, sign, b < 9 ? b + 1 : b - 1), term(a, other, b)], random);
+      const offer = offerTerms(`${a} ${sign} ${b}`, wrong, config.choices, random);
+      return {
+        ...base,
+        rows: shown,
+        ...offer,
+        key: `fit|${offer.answer}`,
+        speech: spoken(shown),
+        help2: said(`Die passende Aufgabe hat vorne ${s} Einer und rechnet ${sign} ${b}.`),
+        explain: said(`${a} ${sign} ${b} = ${t4 + r}. Hinten wieder ${s} ${sign} ${b} = ${r}.`),
+        cue: `Vorlesen: ${shown.map(text).join(", ")} – welche Aufgabe passt dazu?`,
+      };
+    }
+    // gap: ? + 6 = 77 → 71.
+    const a = t4 + s;
+    const result = t4 + r;
+    const rows = [...shown, row(t4, 0)];
+    return {
+      ...base,
+      rows,
+      number: a,
+      answer: String(a),
+      key: `gap|${text(rows[3])}`,
+      // Slips: calculated the wrong way (77 + 6), swapped digits, a ten off.
+      choices: numberOptions(
+        a,
+        [minus ? result - b : result + b, swap(a)].filter((x) => x <= 100),
+        [a + 10, a - 10, a + 1, a - 1, result],
+        config.choices,
+        random,
+        [],
+        100,
+      ),
+      speech: spoken(rows),
+      help2: said(`Die Zahl hat ${s} Einer, wie die anderen im Päckchen.`),
+      explain: said(`${a} ${sign} ${b} = ${result}.`),
+      cue: `Vorlesen: ${rows.map(text).join(", ")}`,
+    };
+  }
+
+  /*
+   * One task of the dot pictures: plus or minus without crossing (34 + 3),
+   * with tens (34 + 20) or across the ten (38 + 5); slips are typical wrong
+   * results, used as extra dots.
+   */
+  function dotTask(op, max, random) {
+    const d = (min, top) => between(min, top, random);
+    const nonRound = (min, top) => {
+      let x;
+      do x = d(min, top);
+      while (x % 10 === 0);
+      return x;
+    };
+    let a;
+    let b;
+    let slips;
+    const minus = op.includes("-");
+    if (op === "+") {
+      do a = max === 20 ? d(11, 18) : d(11, 98);
+      while (a % 10 === 0 || a % 10 === 9);
+      b = d(1, 9 - (a % 10));
+    } else if (op === "-") {
+      do a = max === 20 ? d(12, 19) : d(12, 99);
+      while (a % 10 < 2);
+      b = d(1, (a % 10) - 1);
+    } else if (op === "N+T") {
+      a = nonRound(11, 89);
+      b = 10 * d(1, Math.floor((99 - a) / 10));
+    } else if (op === "N-T") {
+      a = nonRound(21, 99);
+      b = 10 * d(1, Math.floor(a / 10) - 1);
+    } else if (op === "cross+") {
+      do [a, b] = [nonRound(11, 89), d(2, 9)];
+      while ((a % 10) + b <= 10);
+    } else {
+      do [a, b] = [nonRound(21, 99), d(2, 9)];
+      while (a % 10 >= b);
+    }
+    const result = minus ? a - b : a + b;
+    const sign = minus ? "−" : "+";
+    const tens = a - (a % 10);
+    let tip;
+    let help;
+    if (op === "+" || op === "-") {
+      // Slips: a ten off, swapped digits, one off.
+      slips = [result + 10, result - 10, swapDigits(result), result + 1, result - 1];
+      tip = said("Rechne erst mit den Einern. Die Zehner bleiben gleich.");
+      help = said(`Die kleine Schwester: ${a % 10} ${sign} ${b} = ${minus ? (a % 10) - b : (a % 10) + b}.`);
+    } else if (op === "N+T" || op === "N-T") {
+      // Slips: the tens added to the ones (34 + 20 = 36), a ten off.
+      slips = [minus ? a - b / 10 : a + b / 10, result + 10, result - 10, swapDigits(result)];
+      tip = said("Nur die Zehner ändern sich. Die Einer bleiben gleich.");
+      help = said(`${tens} ${sign} ${b} = ${minus ? tens - b : tens + b}. ${a % 10 === 1 ? "Der Einer bleibt." : `Die ${a % 10} Einer bleiben.`}`);
+    } else {
+      // Slips: the ten forgotten when crossing it, one off.
+      slips = [minus ? result + 10 : result - 10, result + 1, result - 1, swapDigits(result)];
+      const first = minus ? a % 10 : 10 - (a % 10);
+      const middle = minus ? tens : tens + 10;
+      tip = said(minus ? "Rechne erst zurück bis zum vollen Zehner, dann weiter." : "Rechne erst bis zum vollen Zehner, dann weiter.");
+      help = said(`Erst ${a} ${sign} ${first} = ${middle}. Dann noch ${b - first} ${minus ? "weg" : "dazu"}.`);
+    }
+    const term = `${a} ${sign} ${b}`;
+    return { op, a, b, minus, result, text: term, speech: mathWords(term), tip, help, slips };
+  }
+  // Shapes on a 100 × 100 board: "path" is the drawing order (the star is
+  // drawn as a pentagram), "spare" the places for extra dots off the lines.
+  const DOT_SHAPES = [
+    {
+      id: "star",
+      icon: "⭐",
+      name: "ein Stern",
+      path: [[50, 12], [74.7, 88], [10.1, 41], [89.9, 41], [25.3, 88]],
+      spare: [[12, 12], [88, 12], [50, 92]],
+    },
+    {
+      id: "house",
+      icon: "🏠",
+      name: "ein Haus",
+      path: [[18, 90], [18, 46], [50, 12], [82, 46], [82, 90]],
+      spare: [[50, 64], [12, 14], [88, 14]],
+    },
+    {
+      id: "rocket",
+      icon: "🚀",
+      name: "eine Rakete",
+      path: [[50, 8], [76, 40], [76, 90], [24, 90], [24, 40]],
+      spare: [[50, 62], [12, 12], [88, 12]],
+    },
+    {
+      id: "diamond",
+      icon: "💎",
+      name: "ein Diamant",
+      path: [[28, 14], [72, 14], [92, 40], [50, 90], [8, 40]],
+      spare: [[50, 44], [14, 84], [86, 84]],
+    },
+    {
+      id: "letter",
+      icon: "✉️",
+      name: "ein Brief",
+      path: [[10, 24], [50, 58], [90, 24], [90, 86], [10, 86]],
+      spare: [[50, 12], [32, 70], [68, 70]],
+    },
+  ];
+  const DOT_TASKS = 5;
+  /*
+   * Dot pictures (Punktebild): five tasks, their results are dots on a board.
+   * The child taps the results in the order of the tasks; each tap draws a
+   * line, the last one closes the shape. Extra dots carry typical wrong
+   * results. "order" lists the results; "speech" is the first task, app.js
+   * speaks the task that is currently asked (game.speech).
+   */
+  function generateDots(config, previous, random) {
+    const max = config.max || 100;
+    const shape = pick(DOT_SHAPES.filter((x) => x.id !== previous?.shape), random);
+    let tasks;
+    do tasks = Array.from({ length: DOT_TASKS }, () => dotTask(pick(config.ops, random), max, random));
+    while (new Set(tasks.map((t) => t.result)).size < DOT_TASKS);
+    const results = tasks.map((t) => t.result);
+    const free = (x) => Number.isInteger(x) && x >= 1 && x <= max && !results.includes(x);
+    const extra = [];
+    for (const x of shuffle(tasks.flatMap((t) => t.slips), random))
+      if (free(x) && !extra.includes(x)) extra.push(x);
+    for (let k = 2; extra.length < config.choices - DOT_TASKS && k < 200; k++)
+      for (const x of [results[0] + k, results[0] - k]) if (free(x) && !extra.includes(x)) extra.push(x);
+    const spare = extra.slice(0, config.choices - DOT_TASKS);
+    const dots = [
+      ...results.map((value, i) => ({ value: String(value), x: shape.path[i][0], y: shape.path[i][1] })),
+      ...spare.map((value, i) => ({ value: String(value), x: shape.spare[i][0], y: shape.spare[i][1] })),
+    ];
+    const order = results.map(String);
+    return {
+      shape: shape.id,
+      icon: shape.icon,
+      name: shape.name,
+      path: shape.path,
+      tasks: tasks.map(({ slips, ...task }) => task),
+      dots,
+      order,
+      answers: order,
+      answer: order.join(" "),
+      key: shape.id,
+      choices: dots.map((dot) => dot.value),
+      speech: tasks[0].speech,
+      explain: { text: `Fertig: ${shape.name}! ${shape.icon}`, speech: `Fertig! Das ist ${shape.name}.` },
+      cue: `Vorlesen: ${tasks.map((t) => `${t.text} = ?`).join(", ")}`,
+    };
+  }
+
   function digitChoices(answer, other, count, random) {
     // The other digit of the number is the typical mix-up; near digits fill up.
     const pool = [...Array(10).keys()]
@@ -4033,6 +4516,9 @@
     if (mode === "double") return generateDouble(config, random);
     if (mode === "family") return generateFamily(config, random);
     if (mode === "mix") return generateMix(config, random);
+    if (mode === "abacus") return generateAbacus(config, random);
+    if (mode === "packets") return generatePackets(config, random);
+    if (mode === "dots") return generateDots(config, previous, random);
     if (mode === "spell") return generateSpell(config, previous, random);
     if (mode === "wordtype") return generateWordtype(config, previous, random);
     if (mode === "tense") return generateTense(config, previous, random);
@@ -6352,13 +6838,48 @@
         );
     return true;
   }
-  function recommendedGame(state) {
+  /*
+   * The game behind the big "Spielen" button: a different one each time,
+   * drawn at random but weighted towards games that were hardly played and
+   * games where recent tasks needed help. Never the game played last; games
+   * of its category (and, a little, its subject) and the games just before it
+   * count less, so topics take turns. The game opens on its current level.
+   */
+  function recommendedGame(state, now = Date.now(), random = Math.random) {
     const solo = ACTIVITIES.filter(
       (x) => !x.together && isOpen(x.id, state.settings.grade, state),
     );
-    return [...(solo.length ? solo : ACTIVITIES)].sort(
-      (a, b) => (state.lastPlayed[a.id] || 0) - (state.lastPlayed[b.id] || 0),
-    )[0].id;
+    const pool = solo.length ? solo : ACTIVITIES;
+    const played = Object.keys(state.lastPlayed).sort(
+      (a, b) => state.lastPlayed[b] - state.lastPlayed[a],
+    );
+    const last = played[0];
+    const candidates = pool.length > 1 ? pool.filter((x) => x.id !== last) : pool;
+    const weight = (id) => {
+      const game = state.stats?.games?.[id];
+      const recent = game?.recent || [];
+      // Hardly played: up to 3, fading with the number of tasks.
+      const fresh = 3 / (1 + (game?.tasks || 0) / 8);
+      // Learning need: the share of recent tasks that needed help, up to 3.
+      const need =
+        recent.length >= 3 ? 3 * (1 - recent.reduce((a, b) => a + b, 0) / recent.length) : 1;
+      // Not played for a while: up to 1 after a day.
+      const since = state.lastPlayed[id]
+        ? Math.min(1, Math.max(0, now - state.lastPlayed[id]) / 86400000)
+        : 1;
+      let value = 0.3 + fresh + need + since;
+      if (last && categoryOf(id) === categoryOf(last)) value *= 0.3;
+      else if (last && subjectOf(id) === subjectOf(last)) value *= 0.7;
+      if (played.slice(1, 4).includes(id)) value *= 0.5;
+      return value;
+    };
+    const weights = candidates.map((x) => weight(x.id));
+    let roll = random() * weights.reduce((a, b) => a + b, 0);
+    for (let i = 0; i < candidates.length; i++) {
+      roll -= weights[i];
+      if (roll < 0) return candidates[i].id;
+    }
+    return candidates.at(-1).id;
   }
 
   return {

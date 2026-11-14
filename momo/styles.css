@@ -3913,3 +3913,215 @@ body:has(dialog[open]) {
   margin-top: 10px;
   font-weight: 700;
 }
+
+/* ---------- Bead frame (Rechenrahmen) ---------- */
+.abacus-wrap {
+  max-width: 420px;
+  margin: 4px auto 8px;
+}
+.abacus {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.abacus-frame {
+  fill: #fbf6ea;
+  stroke: #b08a5a;
+  stroke-width: 2;
+}
+.abacus-rail {
+  stroke: #9a8a74;
+  stroke-width: 1;
+}
+.bead {
+  stroke: #00000040;
+  stroke-width: 0.6;
+}
+.bead.c1 {
+  fill: #d9534f;
+}
+.bead.c2 {
+  fill: #4f84b2;
+}
+/* Beads that come in (24 + 3) */
+.bead.add {
+  fill: #f2c230;
+  stroke: #9c7a10;
+}
+/* Help: beads to push back, and the free places still to fill */
+.bead.take {
+  fill-opacity: 0.45;
+  stroke: #3c2f22;
+  stroke-width: 1.6;
+}
+.bead.need {
+  fill: #fdf0c8;
+  stroke: #e0a92e;
+  stroke-width: 1.4;
+  stroke-dasharray: 2 1.5;
+}
+.abacus-label {
+  font-size: 7px;
+  font-weight: 800;
+  fill: #b5560f;
+  text-anchor: end;
+  visibility: hidden;
+}
+.abacus.labeled .abacus-label {
+  visibility: visible;
+}
+.math-help .abacus-wrap {
+  width: min(280px, 70vw);
+  margin: 0 auto 4px;
+}
+.abacus-controls {
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 6px 0 10px;
+}
+.abacus-control {
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  padding: 8px;
+  border: 2px solid #dfe6d3;
+  border-radius: 18px;
+  background: #fafbf5;
+}
+.abacus-control-title {
+  font-weight: 800;
+}
+.abacus-control .step-button {
+  width: 48px;
+  height: 48px;
+}
+
+/* ---------- Päckchen ---------- */
+.packet {
+  width: fit-content;
+  max-width: 100%;
+  margin: 8px auto 6px;
+  padding: 6px 18px;
+  border: 2px dashed #c8d3b8;
+  border-radius: 18px;
+  background: #fafbf5;
+}
+.packet-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 56px;
+  font-size: 1.8rem;
+  font-weight: 800;
+  color: #45603e;
+}
+.packet-row .math-gap {
+  min-width: 64px;
+  min-height: 48px;
+}
+
+/* ---------- Dot pictures (Punktebild) ---------- */
+.dot-tasks {
+  list-style: none;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+  margin: 6px 0 4px;
+  padding: 0;
+}
+.dot-task {
+  padding: 4px 10px;
+  border-radius: 12px;
+  background: #f1f4ea;
+  font-weight: 800;
+  font-size: 1.05rem;
+  color: var(--muted);
+}
+.dot-task.current {
+  order: -1;
+  flex-basis: 100%;
+  background: none;
+  font-size: 2.2rem;
+  color: #45603e;
+  text-align: center;
+}
+.dot-task.done {
+  color: #2f6b3d;
+  background: #dcedc6;
+}
+.dot-board {
+  position: relative;
+  width: min(100%, 360px);
+  aspect-ratio: 1;
+  margin: 6px auto 10px;
+  border: 2px solid #dfe6d3;
+  border-radius: 22px;
+  background: #fafbf5;
+}
+.dot-lines {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.dot-line {
+  stroke: #476e52;
+  stroke-width: 4;
+  stroke-linecap: round;
+}
+.dot-fill {
+  fill: #f2c230;
+  opacity: 0;
+  transition: opacity 0.6s ease;
+}
+.dot-board.finished .dot-fill {
+  opacity: 0.35;
+}
+.dot-picture {
+  position: absolute;
+  left: 50%;
+  top: 52%;
+  translate: -50% -50%;
+  font-size: 4rem;
+  opacity: 0;
+  transition: opacity 0.6s ease;
+  pointer-events: none;
+}
+.dot-board.finished .dot-picture {
+  opacity: 1;
+}
+.dot-point {
+  position: absolute;
+  translate: -50% -50%;
+  z-index: 1;
+  width: 46px;
+  height: 46px;
+  padding: 0;
+  border: 3px solid #45603e;
+  border-radius: 50%;
+  background: #fffef9;
+  color: #45603e;
+  font: inherit;
+  font-size: 1.05rem;
+  font-weight: 800;
+  cursor: pointer;
+}
+.dot-point:hover:not(:disabled) {
+  background: #e9f0dd;
+}
+.dot-point.done {
+  background: #3d8b4f;
+  border-color: #3d8b4f;
+  color: #fff;
+}
+/* The finished picture keeps only its own dots. */
+.dot-board.finished .dot-point:not(.done) {
+  opacity: 0;
+  transition: opacity 0.6s ease;
+}
+.dot-point.shake {
+  animation: shake 0.4s ease;
+}
