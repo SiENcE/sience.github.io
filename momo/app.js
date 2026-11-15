@@ -470,6 +470,7 @@
       startingTotal: state.totalStars,
       // Games of a higher grade can open during the round.
       openBefore: C.openGames(state),
+      discoverBefore: state.discover.stage,
       question: null,
       answered: false,
       mistakes: 0,
@@ -980,6 +981,8 @@
     };
     await save((latest) => {
       C.recordTask(latest, task, Date.now());
+      // A new garden surprise opens at most once a day (enough stars today and in total).
+      C.discoverStep(latest, Date.now());
       if (firstTry) {
         latest.stars++;
         latest.totalStars++;
@@ -1084,13 +1087,17 @@
     );
   }
   function finishRound() {
-    const { hits, mode, startLevel, startingTotal, openBefore } = game;
+    const { hits, mode, startLevel, startingTotal, openBefore, discoverBefore } = game;
     const unlocked = [
       ...C.openGames(state)
         .filter((id) => !openBefore.includes(id))
         .map((id) => C.ACTIVITIES.find((x) => x.id === id))
         .map((x) => ({ icon: x.icon, name: `Spiel „${x.title}“` })),
       ...C.newlyUnlocked(startingTotal, state.totalStars),
+      ...C.DISCOVERIES.slice(discoverBefore, state.discover.stage).map((x) => ({
+        icon: x.icon,
+        name: `im Garten: ${x.name}`,
+      })),
     ];
     const level = state.levels[mode];
     $("#result-title").textContent =

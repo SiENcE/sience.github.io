@@ -654,3 +654,355 @@
 .treasure-title {
   margin-top: 26px;
 }
+
+/* ---------- Seasons, weather, time of day ---------- */
+.garden-weather {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+  overflow: hidden;
+}
+.weather-drop {
+  position: absolute;
+  top: -10%;
+  font-size: 14px;
+  opacity: 0.75;
+  animation: weather-fall 2.2s linear infinite;
+}
+.weather-snow .weather-drop {
+  font-size: 18px;
+  color: #fff;
+  animation-duration: 5s;
+}
+@keyframes weather-fall {
+  to {
+    transform: translateY(380px);
+  }
+}
+.garden-moon {
+  position: absolute;
+  right: 10%;
+  top: 8%;
+  font-size: 46px;
+}
+.season-mark {
+  position: absolute;
+  font-size: 26px;
+  transform: translate(-50%, -50%);
+}
+.garden-scene.weather-cloud,
+.garden-scene.weather-rain {
+  background: linear-gradient(#a9bcc4, #e3eadb);
+}
+.garden-scene.weather-snow {
+  background: linear-gradient(#c9d6df, #f4f6f2);
+}
+.garden-scene.season-winter .garden-meadow,
+.garden-scene.season-winter .garden-ridge {
+  background: #eef2ee;
+}
+.garden-scene.season-autumn .garden-meadow {
+  background: #b5b26e;
+}
+.garden-scene.season-autumn .garden-ridge {
+  background: #c9b77c;
+}
+.garden-scene.weather-rain .garden-sun,
+.garden-scene.weather-snow .garden-sun,
+.garden-scene.time-night .garden-sun {
+  display: none;
+}
+.garden-scene.time-evening {
+  background: linear-gradient(#f2b48a, #f6e2bd);
+}
+.garden-scene.time-night {
+  background: linear-gradient(#1f2f55, #4b5b7d);
+}
+.garden-scene.time-night .garden-meadow {
+  filter: brightness(0.62);
+}
+.garden-scene.time-night .garden-ridge {
+  filter: brightness(0.55);
+}
+.garden-scene.time-night .living-cloud {
+  opacity: 0.25;
+}
+
+/* ---------- Visitors and the album ---------- */
+.garden-visitor {
+  position: absolute;
+  z-index: 6;
+  width: 56px;
+  height: 56px;
+  padding: 0;
+  border-radius: 50%;
+  translate: -50% -50%;
+  font-size: 2.2rem;
+  line-height: 1;
+  background: #ffffff55;
+  box-shadow: 0 0 0 4px #ffffff40;
+}
+.garden-visitor span {
+  display: block;
+  animation: visitor-bob 1.6s ease-in-out infinite alternate;
+}
+@keyframes visitor-bob {
+  to {
+    transform: translateY(-6px) rotate(6deg);
+  }
+}
+.garden-panel {
+  margin: 18px 0 0;
+  padding: 14px 16px;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 24px;
+}
+.garden-panel h2 {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+  margin: 0 0 8px;
+  font-size: 1.2rem;
+}
+.garden-panel h2 small {
+  font-size: 0.9rem;
+  color: var(--muted);
+}
+.panel-note {
+  margin: 0 0 10px;
+  font-size: 0.9rem;
+  color: var(--muted);
+}
+.album-grid,
+.cookbook {
+  list-style: none;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(118px, 1fr));
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+}
+.sticker,
+.recipe {
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  padding: 10px 6px;
+  border: 2px dashed #d5dfc6;
+  border-radius: 18px;
+  text-align: center;
+  font-weight: 700;
+  font-size: 0.9rem;
+}
+.sticker small,
+.recipe span:last-child {
+  font-weight: 600;
+  font-size: 0.78rem;
+  color: var(--muted);
+}
+.sticker.seen,
+.recipe.known {
+  border-style: solid;
+  border-color: #b8d3a0;
+  background: #f3f8ea;
+}
+.sticker-icon,
+.recipe-icon {
+  font-size: 2.2rem;
+  line-height: 1.2;
+}
+.sticker:not(.seen) .sticker-icon,
+.recipe:not(.known) .recipe-icon {
+  opacity: 0.45;
+}
+
+/* ---------- Kitchen ---------- */
+.kitchen-stove {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+.pot {
+  display: flex;
+  gap: 6px;
+  padding: 8px 12px;
+  border-radius: 0 0 26px 26px;
+  background: #e2d3bd;
+  border: 3px solid #a98e6c;
+}
+.pot.shake {
+  animation: shake 0.4s ease;
+}
+.pot-slot {
+  display: grid;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+  padding: 0;
+  border-radius: 50%;
+  background: #f6efe2;
+  border: 2px dashed #c4ad8b;
+  font-size: 1.8rem;
+}
+.pot-slot.full {
+  border-style: solid;
+}
+.kitchen-foods {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.kitchen-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.kitchen h3 {
+  margin: 14px 0 8px;
+  font-size: 1rem;
+}
+
+/* ---------- Playing with Momo ---------- */
+.fun-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.fun-button {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  min-height: 52px;
+  padding: 8px 16px;
+  border-radius: 18px;
+  border: 2px solid #dce3d1;
+  background: #f8faef;
+  font-weight: 800;
+  font-size: 1rem;
+  color: #45603e;
+}
+.fun-button small {
+  font-weight: 600;
+  color: var(--muted);
+}
+.fun-button:disabled {
+  opacity: 0.5;
+}
+.garden-game {
+  position: absolute;
+  inset: 0;
+  z-index: 7;
+}
+.hide-spot {
+  position: absolute;
+  translate: -50% -80%;
+  width: 72px;
+  height: 80px;
+  padding: 0;
+  font-size: 3.6rem;
+  line-height: 1;
+}
+.hide-spot.shake {
+  animation: shake 0.4s ease;
+}
+.hide-spot:disabled {
+  opacity: 0.55;
+}
+.catch-carrot {
+  position: absolute;
+  translate: -50% -50%;
+  width: 56px;
+  height: 56px;
+  padding: 0;
+  font-size: 2.4rem;
+  animation: carrot-pop 1.7s ease-out forwards;
+}
+@keyframes carrot-pop {
+  0% {
+    transform: translateY(14px) scale(0.6);
+    opacity: 0;
+  }
+  15%,
+  80% {
+    transform: none;
+    opacity: 1;
+  }
+  100% {
+    transform: translateY(14px) scale(0.6);
+    opacity: 0;
+  }
+}
+.catch-timer,
+.catch-count {
+  position: absolute;
+  top: 10px;
+  padding: 4px 12px;
+  border-radius: 14px;
+  background: #fffef9e6;
+  font-weight: 800;
+  font-size: 1.2rem;
+}
+.catch-timer {
+  left: 12px;
+}
+.catch-count {
+  right: 12px;
+}
+.living-momo.trick-roll .momo-body {
+  animation: trick-roll 1.2s ease-in-out;
+}
+.living-momo.trick-wave .momo-body {
+  animation: trick-wave 0.4s ease-in-out 3;
+}
+.living-momo.trick-jump .momo-body {
+  animation: trick-jump 0.7s ease-out 2;
+}
+.living-momo.trick-dance .momo-body {
+  animation: trick-dance 0.5s ease-in-out 3;
+}
+@keyframes trick-roll {
+  to {
+    transform: scaleX(var(--facing)) rotate(360deg);
+  }
+}
+@keyframes trick-wave {
+  50% {
+    transform: scaleX(var(--facing)) rotate(-10deg);
+  }
+}
+@keyframes trick-jump {
+  50% {
+    transform: scaleX(var(--facing)) translateY(-60px);
+  }
+}
+@keyframes trick-dance {
+  25% {
+    transform: scaleX(var(--facing)) rotate(12deg) translateY(-6px);
+  }
+  75% {
+    transform: scaleX(var(--facing)) rotate(-12deg) translateY(-6px);
+  }
+}
+.discover-note {
+  margin: 14px 0 0;
+  padding: 10px 14px;
+  border-radius: 16px;
+  background: #fff4dc;
+  font-weight: 700;
+  text-align: center;
+}
+@media (prefers-reduced-motion: reduce) {
+  .weather-drop {
+    animation: none;
+    top: auto;
+  }
+  .garden-visitor span,
+  .catch-carrot {
+    animation: none;
+  }
+}

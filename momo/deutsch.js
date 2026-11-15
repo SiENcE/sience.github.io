@@ -1,6 +1,6 @@
 /*
  * Views of the newer German games (syllables, lengthening words, spelling
- * detective, word types, tenses): task markup, stepped help and the revealed
+ * detective, word types, tenses, articles, singular and plural): task markup, stepped help and the revealed
  * answer, with the same interface as math.js. Rules and words come from
  * core.js; the flow stays in app.js.
  * The voice never gets a single letter: syllables have two letters or more,
@@ -11,7 +11,7 @@
   "use strict";
   const C = window.Wiese;
   const W = C.numberWord;
-  const MODES = ["syllables", "extend", "spell", "wordtype", "tense"];
+  const MODES = ["syllables", "extend", "spell", "wordtype", "tense", "article", "plural"];
   const same = (text) => ({ text, speech: text });
   const capitalize = (text) => text[0].toUpperCase() + text.slice(1);
   // Probes that prove a word type ("der Hund", "ich laufe", "sehr groß").
@@ -23,7 +23,118 @@
     Artikel: "Artikel: Steht es direkt vor einem Nomen?",
   };
 
+  // The noun games: article (der, die, das; ein, eine; groups) and plural.
+  const many = (icon) => `<span class="many-icons">${`<span>${icon}</span>`.repeat(3)}</span>`;
+  // Hände for Hand: the letters that differ from the singular are marked.
+  function markChange(singular, plural) {
+    return [...plural]
+      .map((letter, i) => (i >= singular.length || letter !== singular[i] ? `<mark class="word-change">${letter}</mark>` : letter))
+      .join("");
+  }
+  function nounInstruction(q) {
+    if (q.mode === "article")
+      return same(
+        {
+          article: "Welcher Begleiter passt: der, die oder das?",
+          pluralArticle: "Welcher Begleiter passt: der, die oder das?",
+          indefinite: "Was passt: ein oder eine?",
+          group: "Ist es eine Person, ein Tier, ein Ding oder eine Pflanze?",
+        }[q.ask],
+      );
+    return same(
+      {
+        count: "Eins oder viele? Welches Wort passt zum Bild?",
+        plural: "Wie heißt es, wenn es viele sind?",
+        singular: "Wie heißt es, wenn es nur eins ist?",
+        withArticle: "Wie heißt es mit Begleiter, wenn es viele sind?",
+      }[q.ask],
+    );
+  }
+  function nounMarkup(q, listen) {
+    const help = '<p class="merk-tip" id="noun-help" hidden></p>';
+    if (q.mode === "article") {
+      const icon = q.plural ? many(q.icon) : q.icon;
+      const picture = `<div class="word-picture${q.picture ? "" : " no-picture"}" id="word-picture" aria-hidden="true">${q.picture ? icon : "👂"}</div>`;
+      const row =
+        q.ask === "group"
+          ? `<p class="noun-row"><span class="noun-word">${q.shown}</span></p>`
+          : `<p class="noun-row">${gapMark}<span class="noun-word">${q.shown}</span></p>`;
+      return `${picture}${listen("Wort anhören")}${row}${help}${buttons(q.choices, q.ask === "group" ? "merk-choice group-button" : "merk-choice", q.labels)}`;
+    }
+    if (q.ask === "count")
+      return `<div class="word-picture" id="word-picture" aria-hidden="true">${q.many ? many(q.icon) : q.icon}</div><p class="noun-row">${gapMark}</p>${help}${buttons(q.choices, "merk-choice")}`;
+    const one = q.article === "die" ? "eine" : "ein";
+    const pictures = q.picture
+      ? `<div class="plural-pictures" aria-hidden="true"><span class="word-picture">${q.icon}</span><span class="plural-arrow">→</span><span class="word-picture">${many(q.icon)}</span></div>`
+      : "";
+    const row =
+      q.ask === "singular"
+        ? `<p class="noun-row"><span>viele ${q.plural}</span><span class="plural-dash">–</span><span>${one}</span>${gapMark}</p>`
+        : q.ask === "withArticle"
+          ? `<p class="noun-row"><span>${q.article} ${q.word}</span><span class="plural-dash">–</span>${gapMark}</p>`
+          : `<p class="noun-row"><span>${one} ${q.word}</span><span class="plural-dash">–</span><span>viele</span>${gapMark}</p>`;
+    return `${pictures}${listen("Anhören")}${row}${help}${buttons(q.choices, "merk-choice")}`;
+  }
+  function nounReveal(q, root, value) {
+    const target = root.querySelector("[data-reveal]");
+    if (!target) return;
+    target.classList.add("found");
+    // Plurals show what changes: Hand – Hände.
+    if (q.mode === "plural" && ["plural", "withArticle"].includes(q.ask)) {
+      target.innerHTML = q.ask === "withArticle" ? `die ${markChange(q.word, q.plural)}` : markChange(q.word, q.plural);
+      return;
+    }
+    target.textContent = value;
+  }
+  function nounTip(q, n, root) {
+    const help = root.querySelector("#noun-help");
+    const show = (text) => {
+      help.textContent = text;
+      help.hidden = false;
+    };
+    const w = q.word;
+    if (q.mode === "article") {
+      if (q.ask === "group") {
+        if (n === 1) return same("Frag dich: Ist es ein Mensch? Lebt es? Wächst es aus der Erde?");
+        const rules = Object.values(C.NOUN_GROUPS).map((x) => x.rule);
+        show(rules.join(" "));
+        return { text: "Schau dir die Regeln an.", speech: ["Schau dir die Regeln an.", ...rules] };
+      }
+      if (q.ask === "indefinite")
+        return {
+          text: `Bei die sagt man eine, bei der und das sagt man ein. Sag es laut: der, die oder das ${w}?`,
+          speech: [`Bei die sagt man eine, bei der und das sagt man ein. Sag es laut: der, die oder das ${w}?`],
+        };
+      if (q.plural) return same("Es sind viele. Dann ist der Begleiter immer gleich.");
+      if (n === 1)
+        return {
+          text: `Sprich es laut: der ${w}? die ${w}? das ${w}? Was klingt richtig?`,
+          speech: ["Sprich es laut mit jedem Begleiter.", `der ${w}?`, `die ${w}?`, `das ${w}?`],
+        };
+      const one = q.article === "die" ? "eine" : "ein";
+      show(`${one} ${w}`);
+      return {
+        text: `Denk an ein oder eine: ${one} ${w}. Bei eine heißt es die.`,
+        speech: [`Denk an ein oder eine: ${one} ${w}. Bei eine heißt es die.`],
+      };
+    }
+    if (n === 1) {
+      const one = q.article === "die" ? "eine" : "ein";
+      if (q.ask === "count") return same("Schau genau: Ist es eins, oder sind es viele?");
+      if (q.ask === "singular") return same(`Sprich es laut: viele ${q.plural}, ${one} …?`);
+      return same(`Sprich es laut: ${one} ${w}, zwei …?`);
+    }
+    // The remaining cards are read aloud; the voice never gets a single letter.
+    const left = [...root.querySelectorAll("[data-answer]:not(:disabled)")].map((x) => x.dataset.answer);
+    const changed = /[äöü]/i.test(q.plural) && !/[äöü]/i.test(q.word);
+    return {
+      text: `Hör dir die Wörter an. Welches klingt richtig?${changed ? " Achtung: Manchmal wird aus a, o, u ein ä, ö, ü." : ""}`,
+      speech: ["Hör dir die Wörter an.", ...left.map((x) => `${x}?`), ...(changed ? ["Achtung: Manchmal ändert sich der Selbstlaut."] : [])],
+    };
+  }
+
   function instruction(q) {
+    if (q.mode === "article" || q.mode === "plural") return nounInstruction(q);
     if (q.mode === "syllables")
       return same(
         q.ask === "count"
@@ -53,6 +164,7 @@
   }
   const gapMark = '<span class="merk-gap" data-reveal>?</span>';
   function markup(q, listen) {
+    if (q.mode === "article" || q.mode === "plural") return nounMarkup(q, listen);
     const picture = `<div class="word-picture${q.picture ? "" : " no-picture"}" id="word-picture" aria-hidden="true">${q.picture ? q.icon : "👂"}</div>`;
     if (q.mode === "syllables") {
       if (q.ask === "count")
@@ -90,6 +202,7 @@
   }
 
   function reveal(q, root, value) {
+    if (q.mode === "article" || q.mode === "plural") return nounReveal(q, root, value);
     if (q.mode === "wordtype") {
       // Now the word shows in its real spelling (nouns with a capital).
       const word = root.querySelector(".type-word");
@@ -107,6 +220,7 @@
     if (picked == null) return null;
     if (q.mode === "extend")
       return { text: `${picked} passt nicht.`, speech: "Dieser Buchstabe passt nicht." };
+    if (q.say?.[picked]) return { text: `${q.labels[picked]} passt nicht.`, speech: `${q.say[picked]} passt nicht.` };
     // Spelling choices are letters: shown, never spoken.
     if (q.mode === "spell") return { text: `${picked} passt nicht.`, speech: "Das passt nicht." };
     if (q.mode === "tense")
@@ -181,6 +295,8 @@
         help.hidden = false;
         tip = { text: "Schau dir das Beispiel an.", speech: ["Zum Beispiel:", ...q.example] };
       }
+    } else if (q.mode === "article" || q.mode === "plural") {
+      tip = nounTip(q, n, root);
     } else {
       // Only two endings, so only one mistake is possible: Momo lengthens the
       // word right away and shows it with the same gap.

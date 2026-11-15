@@ -108,6 +108,8 @@
     { id: "spell", icon: "🔍", title: "Schreib-Detektiv", color: "lavender", grades: { 2: 0, 3: 3, 4: 6 } },
     { id: "wordtype", icon: "🏷️", title: "Wortarten", color: "sky", grades: { 2: 0, 3: 3, 4: 6 } },
     { id: "tense", icon: "⏳", title: "Zeitformen", color: "rose", grades: { 3: 0, 4: 3 } },
+    { id: "article", icon: "🏷️", title: "der, die, das", color: "mint", grades: { 1: 0, 2: 2 } },
+    { id: "plural", icon: "🍒", title: "Einzahl und Mehrzahl", color: "peach", grades: { 1: 0, 2: 1 } },
     { id: "tenfold", icon: "📦", title: "Immer zehn", color: "peach", grades: { 2: 0, 3: 2, 4: 4 } },
     { id: "placetable", icon: "🧱", title: "Stellentafel", color: "sky", grades: { 2: 0, 3: 2, 4: 5 } },
     { id: "lay", icon: "🔘", title: "Zahlen legen", color: "mint", grades: { 2: 0, 3: 2, 4: 5 } },
@@ -160,7 +162,7 @@
       title: "Wörter und Sätze",
       report: "Wortarten & Zeitformen",
       color: "sky",
-      games: ["wordtype", "tense"],
+      games: ["article", "plural", "wordtype", "tense"],
     },
     {
       id: "memory",
@@ -1030,6 +1032,27 @@
       },
     ],
     // Word types: noun, verb, adjective, later pronoun and article, in sentences.
+    // Articles: der, die, das (also in the plural), ein or eine, and the groups
+    // person, animal, thing, plant of the workbook page.
+    article: [
+      { asks: ["article"], picture: true, choices: 3, label: "der, die oder das? mit Bild" },
+      { asks: ["indefinite"], picture: true, choices: 2, label: "ein oder eine?" },
+      { asks: ["group"], picture: true, choices: 4, label: "Person, Tier, Ding oder Pflanze?" },
+      { asks: ["article"], picture: false, choices: 3, label: "der, die oder das? ohne Bild" },
+      { asks: ["pluralArticle"], picture: true, choices: 3, label: "Begleiter in der Mehrzahl: die Hunde" },
+      { asks: ["article", "pluralArticle"], picture: false, choices: 3, label: "Einzahl und Mehrzahl gemischt, ohne Bild" },
+    ],
+    // Singular and plural: one or many, the plural (also with umlaut), the
+    // singular, the plural with its article.
+    plural: [
+      { asks: ["count"], picture: true, choices: 2, label: "eins oder viele?" },
+      { asks: ["plural"], picture: true, choices: 3, label: "Mehrzahl finden: Hund – Hunde" },
+      { asks: ["plural"], umlaut: true, picture: true, choices: 3, label: "Mehrzahl mit Umlaut: Hand – Hände" },
+      { asks: ["singular"], picture: true, choices: 3, label: "Einzahl finden: Bilder – Bild" },
+      { asks: ["withArticle"], picture: true, choices: 3, label: "mit Begleiter: der Ball – die Bälle" },
+      { asks: ["plural"], picture: false, choices: 3, label: "Mehrzahl ohne Bild" },
+      { asks: ["plural", "singular", "withArticle"], picture: false, choices: 3, label: "alles gemischt" },
+    ],
     wordtype: [
       { types: ["N", "V"], picture: true, choices: 2, label: "Nomen oder Verb? mit Bild" },
       { types: ["N", "A"], picture: true, choices: 2, label: "Nomen oder Adjektiv? mit Bild" },
@@ -2096,6 +2119,84 @@
     P: { name: "Pronomen", rule: "Pronomen wie ich, du, er, sie, es, wir, ihr stehen für Personen oder Dinge." },
     R: { name: "Artikel", rule: "Artikel wie der, die, das, ein, eine stehen vor einem Nomen." },
   };
+  // Nouns with article, plural and group (person, animal, thing, plant; null =
+  // food, which fits more than one group). Every icon is unique. Plurals equal
+  // to the singular (Mädchen) are never asked as plural tasks.
+  const NOUNS = [
+    ["🧒", "das", "Kind", "Kinder", "person"], ["👦", "der", "Junge", "Jungen", "person"],
+    ["👧", "das", "Mädchen", "Mädchen", "person"], ["🤴", "der", "König", "Könige", "person"],
+    ["👸", "die", "Prinzessin", "Prinzessinnen", "person"], ["👵", "die", "Oma", "Omas", "person"],
+    ["👴", "der", "Opa", "Opas", "person"], ["🧑‍🍳", "der", "Koch", "Köche", "person"],
+    ["🧑‍⚕️", "der", "Arzt", "Ärzte", "person"], ["👮", "der", "Polizist", "Polizisten", "person"],
+    ["🧑‍🏫", "die", "Lehrerin", "Lehrerinnen", "person"], ["🧙", "der", "Zauberer", "Zauberer", "person"],
+    ["🐶", "der", "Hund", "Hunde", "animal"], ["🐱", "die", "Katze", "Katzen", "animal"],
+    ["🐴", "das", "Pferd", "Pferde", "animal"], ["🐭", "die", "Maus", "Mäuse", "animal"],
+    ["🐟", "der", "Fisch", "Fische", "animal"], ["🐦", "der", "Vogel", "Vögel", "animal"],
+    ["🐄", "die", "Kuh", "Kühe", "animal"], ["🐑", "das", "Schaf", "Schafe", "animal"],
+    ["🐷", "das", "Schwein", "Schweine", "animal"], ["🐸", "der", "Frosch", "Frösche", "animal"],
+    ["🦆", "die", "Ente", "Enten", "animal"], ["🐰", "der", "Hase", "Hasen", "animal"],
+    ["🦁", "der", "Löwe", "Löwen", "animal"], ["🐻", "der", "Bär", "Bären", "animal"],
+    ["🐝", "die", "Biene", "Bienen", "animal"], ["🐘", "der", "Elefant", "Elefanten", "animal"],
+    ["🏠", "das", "Haus", "Häuser", "thing"], ["⚽", "der", "Ball", "Bälle", "thing"],
+    ["📖", "das", "Buch", "Bücher", "thing"], ["🚗", "das", "Auto", "Autos", "thing"],
+    ["🚆", "der", "Zug", "Züge", "thing"], ["👕", "das", "Hemd", "Hemden", "thing"],
+    ["🖼️", "das", "Bild", "Bilder", "thing"], ["🧺", "der", "Korb", "Körbe", "thing"],
+    ["🚦", "die", "Ampel", "Ampeln", "thing"], ["🎩", "der", "Hut", "Hüte", "thing"],
+    ["🛏️", "das", "Bett", "Betten", "thing"], ["🪑", "der", "Stuhl", "Stühle", "thing"],
+    ["☕", "die", "Tasse", "Tassen", "thing"], ["🔑", "der", "Schlüssel", "Schlüssel", "thing"],
+    ["⛵", "das", "Boot", "Boote", "thing"], ["🧤", "der", "Handschuh", "Handschuhe", "thing"],
+    ["🥚", "das", "Ei", "Eier", "thing"], ["🧦", "die", "Socke", "Socken", "thing"],
+    ["✏️", "der", "Stift", "Stifte", "thing"], ["🪥", "die", "Zahnbürste", "Zahnbürsten", "thing"],
+    ["🌳", "der", "Baum", "Bäume", "plant"], ["🌼", "die", "Blume", "Blumen", "plant"],
+    ["🌹", "die", "Rose", "Rosen", "plant"], ["🌷", "die", "Tulpe", "Tulpen", "plant"],
+    ["🌲", "die", "Tanne", "Tannen", "plant"], ["🍃", "das", "Blatt", "Blätter", "plant"],
+    ["🌻", "die", "Sonnenblume", "Sonnenblumen", "plant"],
+    ["🍎", "der", "Apfel", "Äpfel", null], ["🍌", "die", "Banane", "Bananen", null],
+    ["🍓", "die", "Erdbeere", "Erdbeeren", null], ["🥕", "die", "Möhre", "Möhren", null],
+    ["🍰", "der", "Kuchen", "Kuchen", null],
+  ].map(([icon, article, word, plural, group]) => ({ icon, article, word, plural, group }));
+  const NOUN_GROUPS = {
+    person: { label: "🧑 Person", say: "Person", one: "eine Person", rule: "Personen sind Menschen." },
+    animal: { label: "🐾 Tier", say: "Tier", one: "ein Tier", rule: "Tiere leben und bewegen sich selbst." },
+    thing: { label: "🧸 Ding", say: "Ding", one: "ein Ding", rule: "Dinge leben nicht." },
+    plant: { label: "🌱 Pflanze", say: "Pflanze", one: "eine Pflanze", rule: "Pflanzen wachsen aus der Erde." },
+  };
+  const indefinite = (article) => (article === "die" ? "eine" : "ein");
+  const UMLAUT = { a: "ä", o: "ö", u: "ü", au: "äu", A: "Ä", O: "Ö", U: "Ü", Au: "Äu" };
+  // The last a, o, u or au of the stem as umlaut: Hand → Händ, Haus → Häus.
+  function withUmlaut(word) {
+    const match = /(Au|au|[aouAOU])(?!.*[aouAOUäöü])/.exec(word);
+    return match ? word.slice(0, match.index) + UMLAUT[match[1]] + word.slice(match.index + match[1].length) : word;
+  }
+  // The plural gets an umlaut the singular does not have (Hand – Hände).
+  const newUmlaut = (noun) => /[äöüÄÖÜ]/.test(noun.plural) && !/[äöüÄÖÜ]/.test(noun.word);
+  const withoutUmlaut = (word) => word.replace(/ä/g, "a").replace(/ö/g, "o").replace(/ü/g, "u").replace(/Ä/g, "A").replace(/Ö/g, "O").replace(/Ü/g, "U");
+  /*
+   * Plurals as children make them up: the umlaut forgotten (Hande), an umlaut
+   * too many (Hünde), the wrong ending (Hunds, Hunden, Hunder). The real
+   * plural is never among them.
+   */
+  function pluralSlips(noun) {
+    const s = noun.word;
+    const soft = /(e|el|er|en)$/.test(s);
+    // No change at all (viele Ente) is a typical slip for words ending in e, el, er, en.
+    const endings = s.endsWith("e") ? ["n", "s", ""] : soft ? ["n", "s", ""] : ["e", "en", "er", "s"];
+    const first = newUmlaut(noun) ? [withoutUmlaut(noun.plural)] : [];
+    const rest = [
+      ...endings.map((x) => s + x),
+      ...(s.endsWith("e") ? [withUmlaut(s) + "n"] : soft ? [withUmlaut(s)] : [withUmlaut(s) + "e", withUmlaut(s) + "er"]),
+    ];
+    return { first, rest: rest.filter((x) => x !== noun.plural && (soft || x !== s) && !first.includes(x)) };
+  }
+  // Singulars made up from a plural: an ending kept (Bilde), the plural itself.
+  function singularSlips(noun) {
+    const s = noun.word;
+    const p = noun.plural;
+    return [p.slice(0, -1), newUmlaut(noun) ? withoutUmlaut(p) : null, p, withUmlaut(s), s + "e", s + "s", s + "en"].filter(
+      (x, i, all) => x && x !== s && x.length > 1 && all.indexOf(x) === i,
+    );
+  }
+
   const WORDTYPE_WORDS = [
     ["🐶", "Hund", "N", "der Hund"], ["🐱", "Katze", "N", "die Katze"], ["🌳", "Baum", "N", "der Baum"],
     ["🏠", "Haus", "N", "das Haus"], ["⚽", "Ball", "N", "der Ball"], ["🌼", "Blume", "N", "die Blume"],
@@ -3197,6 +3298,148 @@
     });
     return { text, words };
   }
+  // Nouns whose plural can be asked: a plural of its own, no plural in -s
+  // after a vowel (Omas, Autos), and no plural with two right forms.
+  const pluralNouns = () => NOUNS.filter((x) => x.plural !== x.word && !/[aiouy]$/.test(x.word));
+  /*
+   * der, die, das: the article of a noun (with or without its picture), ein or
+   * eine, the group (person, animal, thing, plant) as on the workbook page, and
+   * the article of a plural (always die).
+   */
+  function generateArticle(config, previous, random) {
+    const ask = pick(config.asks, random);
+    const pool = NOUNS.filter(
+      (x) => x.word !== previous?.word && (ask !== "group" || x.group) && (ask !== "pluralArticle" || x.plural !== x.word),
+    );
+    const noun = pick(pool, random);
+    const base = { ask, word: noun.word, icon: noun.icon, picture: Boolean(config.picture), article: noun.article };
+    if (ask === "group") {
+      const groups = Object.keys(NOUN_GROUPS);
+      return {
+        ...base,
+        answer: noun.group,
+        choices: shuffle(groups, random),
+        labels: Object.fromEntries(groups.map((x) => [x, NOUN_GROUPS[x].label])),
+        say: Object.fromEntries(groups.map((x) => [x, NOUN_GROUPS[x].say])),
+        key: `group|${noun.word}`,
+        shown: `${noun.article} ${noun.word}`,
+        speech: `${noun.article} ${noun.word}`,
+        explain: {
+          text: `${noun.article} ${noun.word}: ${NOUN_GROUPS[noun.group].say}. ${NOUN_GROUPS[noun.group].rule}`,
+          speech: `${capitalize(noun.article)} ${noun.word} ist ${NOUN_GROUPS[noun.group].one}. ${NOUN_GROUPS[noun.group].rule}`,
+        },
+        cue: `Wort: „${noun.article} ${noun.word}“`,
+      };
+    }
+    if (ask === "indefinite") {
+      const answer = indefinite(noun.article);
+      return {
+        ...base,
+        answer,
+        choices: shuffle(["ein", "eine"], random),
+        key: `indefinite|${noun.word}`,
+        shown: noun.word,
+        speech: noun.word,
+        explain: {
+          text: `${answer} ${noun.word} – ${noun.article} ${noun.word}.`,
+          speech: `${capitalize(answer)} ${noun.word}. ${capitalize(noun.article)} ${noun.word}.`,
+        },
+        cue: `Wort: „${noun.word}“`,
+      };
+    }
+    const plural = ask === "pluralArticle" && random() < 0.5;
+    const shown = plural ? noun.plural : noun.word;
+    const answer = plural ? "die" : noun.article;
+    return {
+      ...base,
+      plural,
+      answer,
+      choices: shuffle(["der", "die", "das"], random),
+      key: `${ask}|${shown}`,
+      shown,
+      speech: shown,
+      explain: plural
+        ? {
+            text: `die ${noun.plural} – in der Mehrzahl heißt es immer die. In der Einzahl: ${noun.article} ${noun.word}.`,
+            speech: `Die ${noun.plural}. In der Mehrzahl heißt es immer die. In der Einzahl: ${noun.article} ${noun.word}.`,
+          }
+        : { text: `${noun.article} ${noun.word}`, speech: `${capitalize(noun.article)} ${noun.word}.` },
+      cue: `Wort: „${shown}“`,
+    };
+  }
+  /*
+   * Einzahl und Mehrzahl: one or many (picture), the plural of a noun (also
+   * with umlaut), the singular of a plural, and the plural with its article.
+   * Wrong cards are plurals as children make them up (Hande, Hunds).
+   */
+  function generatePlural(config, previous, random) {
+    const ask = pick(config.asks, random);
+    let pool = pluralNouns().filter((x) => x.word !== previous?.word);
+    if (config.umlaut) pool = pool.filter(newUmlaut);
+    const noun = pick(pool, random);
+    const one = indefinite(noun.article);
+    const base = { ask, word: noun.word, plural: noun.plural, icon: noun.icon, picture: Boolean(config.picture), article: noun.article };
+    const explain = {
+      text: `${one} ${noun.word} – viele ${noun.plural}`,
+      speech: `${capitalize(one)} ${noun.word}. Viele ${noun.plural}.`,
+    };
+    // The first wrong cards are the most typical slips (Hande for Hände).
+    const offer = (answer, wrong) =>
+      shuffle([answer, ...[...new Set(wrong)].filter((x) => x !== answer).slice(0, config.choices - 1)], random);
+    const slips = () => {
+      const { first, rest } = pluralSlips(noun);
+      return [...first, ...shuffle([...new Set(rest)], random)];
+    };
+    if (ask === "count") {
+      const many = random() < 0.5;
+      return {
+        ...base,
+        many,
+        answer: many ? noun.plural : noun.word,
+        choices: shuffle([noun.word, noun.plural], random),
+        key: `count|${noun.word}|${many}`,
+        explain: many ? { text: `viele ${noun.plural}`, speech: `Viele ${noun.plural}.` } : { text: `${one} ${noun.word}`, speech: `${capitalize(one)} ${noun.word}.` },
+        cue: many ? "Bild: viele" : "Bild: eins",
+      };
+    }
+    if (ask === "singular")
+      return {
+        ...base,
+        answer: noun.word,
+        choices: offer(noun.word, singularSlips(noun)),
+        key: `singular|${noun.word}`,
+        speech: `Viele ${noun.plural}. ${capitalize(one)} …?`,
+        explain,
+        cue: `Vorlesen: viele ${noun.plural} – ${one} …?`,
+      };
+    if (ask === "withArticle") {
+      const wrongArticle = noun.article === "die" ? pick(["der", "das"], random) : noun.article;
+      const [slip] = slips();
+      const answer = `die ${noun.plural}`;
+      return {
+        ...base,
+        answer,
+        choices: shuffle([answer, `${wrongArticle} ${noun.plural}`, `die ${slip}`], random).slice(0, config.choices),
+        key: `withArticle|${noun.word}`,
+        speech: `${capitalize(noun.article)} ${noun.word}. Und viele?`,
+        explain: {
+          text: `${noun.article} ${noun.word} – die ${noun.plural}. In der Mehrzahl heißt es immer die.`,
+          speech: `${capitalize(noun.article)} ${noun.word}. Die ${noun.plural}. In der Mehrzahl heißt es immer die.`,
+        },
+        cue: `Vorlesen: ${noun.article} ${noun.word} – Mehrzahl?`,
+      };
+    }
+    return {
+      ...base,
+      answer: noun.plural,
+      choices: offer(noun.plural, slips()),
+      key: `plural|${noun.word}`,
+      speech: `${capitalize(one)} ${noun.word}. Viele …?`,
+      explain,
+      cue: `Vorlesen: ${one} ${noun.word} – viele …?`,
+    };
+  }
+
   function generateWordtype(config, previous, random) {
     const names = (type) => WORD_TYPES[type].name;
     let item;
@@ -4521,6 +4764,8 @@
     if (mode === "dots") return generateDots(config, previous, random);
     if (mode === "spell") return generateSpell(config, previous, random);
     if (mode === "wordtype") return generateWordtype(config, previous, random);
+    if (mode === "article") return generateArticle(config, previous, random);
+    if (mode === "plural") return generatePlural(config, previous, random);
     if (mode === "tense") return generateTense(config, previous, random);
     if (mode === "type") {
       const clear = (letters) =>
@@ -6153,6 +6398,13 @@
         lowercase: false,
       },
       stats: defaultStats(),
+      // Garden discoveries (step count, day of the last step), the album,
+      // the visitor already collected (window + 1), cooked recipes, games.
+      discover: { stage: 0, day: "" },
+      album: {},
+      visit: 0,
+      recipes: [],
+      play: { found: 0, best: 0, balls: 0 },
     };
   }
   const isCount = (value) => Number.isSafeInteger(value) && value >= 0;
@@ -6196,12 +6448,27 @@
         if (isTime(raw.pet[key]))
           state.pet[key] = key === "updatedAt" ? raw.pet[key] : Math.min(100, raw.pet[key]);
     if (raw.food && typeof raw.food === "object")
-      for (const crop of CROPS)
+      for (const crop of FOODS)
         if (isCount(raw.food[crop.id]) && raw.food[crop.id] > 0)
           state.food[crop.id] = Math.min(raw.food[crop.id], 999);
     if (Array.isArray(raw.plots))
       state.plots = state.plots.map((_, i) => sanitizePlot(raw.plots[i]));
     if (isCount(raw.wishDone)) state.wishDone = raw.wishDone;
+    if (raw.discover && typeof raw.discover === "object") {
+      if (isCount(raw.discover.stage)) state.discover.stage = Math.min(raw.discover.stage, DISCOVERIES.length);
+      if (typeof raw.discover.day === "string" && /^\d{4}-\d{2}-\d{2}$/.test(raw.discover.day))
+        state.discover.day = raw.discover.day;
+    }
+    if (raw.album && typeof raw.album === "object")
+      for (const visitor of VISITORS)
+        if (isCount(raw.album[visitor.id]) && raw.album[visitor.id] > 0)
+          state.album[visitor.id] = Math.min(raw.album[visitor.id], 999);
+    if (isCount(raw.visit)) state.visit = raw.visit;
+    if (Array.isArray(raw.recipes))
+      state.recipes = RECIPES.filter((x) => raw.recipes.includes(x.id)).map((x) => x.id);
+    if (raw.play && typeof raw.play === "object")
+      for (const key of ["found", "best", "balls"])
+        if (isCount(raw.play[key])) state.play[key] = Math.min(raw.play[key], 99999);
     if (raw.wardrobe && typeof raw.wardrobe === "object") {
       const owned = WARDROBE.filter(
         (item) => Array.isArray(raw.wardrobe.owned) && raw.wardrobe.owned.includes(item.id),
@@ -6695,7 +6962,7 @@
   }
   // "eaten", "wish" (it was the wished food: extra joy), "full" or "none".
   function feedPet(state, cropId, now) {
-    const crop = CROPS.find((item) => item.id === cropId);
+    const crop = FOODS.find((item) => item.id === cropId);
     if (!crop || !(state.food[cropId] > 0)) return "none";
     const pet = petAt(state.pet, now);
     if (pet.full >= 95) {
@@ -6721,6 +6988,8 @@
       ...pet,
       joy: pet.joy >= PET_PLAY_LIMIT ? pet.joy : Math.min(PET_PLAY_LIMIT, pet.joy + 6),
     };
+    // Every ball game counts: Momo learns tricks from them.
+    state.play.balls = Math.min(99999, state.play.balls + 1);
     return "played";
   }
   // Buying from the treasure chest: "bought", "owned" or "stars" (too few).
@@ -6816,6 +7085,215 @@
     return crop;
   }
 
+  /*
+   * Garden discoveries: new things in the garden, one step at a time. A step
+   * opens at most once per calendar day, and only when the child has earned
+   * DISCOVER_DAILY stars that day (first-try tasks) and enough stars in total.
+   * Nothing is lost by a pause; there are no streaks.
+   */
+  const DISCOVER_DAILY = 6;
+  const DISCOVERIES = [
+    { id: "album", at: 10, icon: "📒", name: "Momos Sammelalbum", note: "Tiere besuchen den Garten. Tippe sie an!" },
+    { id: "weather", at: 25, icon: "🌦️", name: "Wetter und Jahreszeiten", note: "Regen gießt die Beete. Schnecken und Frösche mögen Regen." },
+    { id: "hide", at: 40, icon: "🌳", name: "Verstecken spielen", note: "Momo versteckt sich im Garten." },
+    { id: "kitchen", at: 60, icon: "🍳", name: "Momos Küche", note: "Koche etwas Leckeres aus deiner Ernte." },
+    { id: "visitors2", at: 80, icon: "🐦", name: "Neue Besucher", note: "Vögel und Bienen kommen vorbei." },
+    { id: "shake", at: 100, icon: "🥤", name: "Ein neues Rezept", note: "Etwas mit Erdbeeren …" },
+    { id: "catch", at: 125, icon: "🥕", name: "Möhren pflücken", note: "Schnell! Die Möhren schauen aus der Erde." },
+    { id: "visitors3", at: 150, icon: "🦔", name: "Neue Besucher", note: "Ein Igel und eine Eule." },
+    { id: "soup", at: 180, icon: "🍲", name: "Ein neues Rezept", note: "Etwas mit Kürbis …" },
+    { id: "tricks", at: 210, icon: "🤸", name: "Kunststücke", note: "Spiel Ball mit Momo, dann lernt er Tricks." },
+    { id: "visitors4", at: 240, icon: "🐿️", name: "Neue Besucher", note: "Ein Eichhörnchen und ein Fuchs." },
+    { id: "cake", at: 270, icon: "🍰", name: "Ein neues Rezept", note: "Ein Kuchen …" },
+    { id: "hide2", at: 300, icon: "🌲", name: "Verstecken im großen Garten", note: "Jetzt gibt es mehr Verstecke." },
+    { id: "fruit", at: 340, icon: "🍨", name: "Zwei neue Rezepte", note: "Etwas mit Äpfeln …" },
+    { id: "visitors5", at: 380, icon: "✨", name: "Seltene Besucher", note: "Glühwürmchen und Momos Freundin Lotte." },
+    { id: "pie", at: 420, icon: "🥧", name: "Das letzte Rezept", note: "Kürbis und Apfel …" },
+  ];
+  const discovered = (state, id) => DISCOVERIES.findIndex((x) => x.id === id) < state.discover.stage;
+  // The next step and what is still missing for it (null when all are open).
+  function discoverNext(state, now) {
+    const next = DISCOVERIES[state.discover.stage];
+    if (!next) return null;
+    const today = dayKey(now);
+    const todayStars = state.stats.days[today]?.ok || 0;
+    return {
+      ...next,
+      total: Math.max(0, next.at - state.totalStars),
+      today: Math.max(0, DISCOVER_DAILY - todayStars),
+      tomorrow: state.discover.day === today,
+    };
+  }
+  // Opens the next step when it is due; returns it, else null.
+  function discoverStep(state, now) {
+    const next = discoverNext(state, now);
+    if (!next || next.total || next.today || next.tomorrow) return null;
+    state.discover = { stage: state.discover.stage + 1, day: dayKey(now) };
+    return DISCOVERIES[state.discover.stage - 1];
+  }
+
+  /* Seasons, weather and time of day follow the real date and clock. */
+  function seasonAt(now) {
+    const month = new Date(now).getMonth();
+    return month < 2 || month === 11 ? "winter" : month < 5 ? "spring" : month < 8 ? "summer" : "autumn";
+  }
+  const WEATHER_WINDOW = 3 * 3600000;
+  // A small hash, so weather and visitors stay the same within their window.
+  const mix = (n) => {
+    let x = (n * 2654435761) >>> 0;
+    x ^= x >>> 15;
+    x = Math.imul(x, 2246822519) >>> 0;
+    x ^= x >>> 13;
+    return (x >>> 0) / 4294967296;
+  };
+  function weatherAt(now) {
+    const roll = mix(Math.floor(now / WEATHER_WINDOW) + 17);
+    if (seasonAt(now) === "winter") return roll < 0.35 ? "snow" : roll < 0.65 ? "cloud" : "sun";
+    return roll < 0.28 ? "rain" : roll < 0.5 ? "cloud" : "sun";
+  }
+  function daytimeAt(now) {
+    const hour = new Date(now).getHours();
+    return hour >= 20 || hour < 6 ? "night" : hour >= 18 ? "evening" : "day";
+  }
+
+  /*
+   * Visitors for the album. Every visitor can always come; "likes" make it
+   * much more likely (the hint in the album says when). The step that opens
+   * them is "from".
+   */
+  const VISITORS = [
+    { id: "ladybug", fly: true, icon: "🐞", name: "Marienkäfer", from: "album", hint: "Kommt gern bei Sonne.", likes: (c) => c.weather === "sun" },
+    { id: "butterfly", fly: true, icon: "🦋", name: "Schmetterling", from: "album", hint: "Kommt gern im Frühling und Sommer.", likes: (c) => c.season === "spring" || c.season === "summer" },
+    { id: "snail", icon: "🐌", name: "Schnecke", from: "weather", hint: "Kommt gern bei Regen oder zum Salat.", likes: (c) => c.weather === "rain" || c.crops.includes("salad") },
+    { id: "frog", icon: "🐸", name: "Frosch", from: "weather", hint: "Kommt gern bei Regen.", likes: (c) => c.weather === "rain" },
+    { id: "bird", fly: true, icon: "🐦", name: "Vogel", from: "visitors2", hint: "Mag Erdbeeren.", likes: (c) => c.crops.includes("strawberry") },
+    { id: "bee", fly: true, icon: "🐝", name: "Biene", from: "visitors2", hint: "Kommt gern bei Sonne im Sommer.", likes: (c) => c.weather === "sun" && c.season !== "winter" },
+    { id: "hedgehog", icon: "🦔", name: "Igel", from: "visitors3", hint: "Mag Kürbisse und den Herbst.", likes: (c) => c.crops.includes("pumpkin") || c.season === "autumn" },
+    { id: "owl", fly: true, icon: "🦉", name: "Eule", from: "visitors3", hint: "Kommt am Abend und in der Nacht.", likes: (c) => c.daytime !== "day" },
+    { id: "squirrel", icon: "🐿️", name: "Eichhörnchen", from: "visitors4", hint: "Mag Äpfel.", likes: (c) => c.crops.includes("apple") },
+    { id: "fox", icon: "🦊", name: "Fuchs", from: "visitors4", hint: "Kommt am Abend.", likes: (c) => c.daytime === "evening" || c.season === "winter" },
+    { id: "firefly", fly: true, icon: "✨", name: "Glühwürmchen", from: "visitors5", hint: "Leuchtet in Sommernächten.", likes: (c) => c.daytime !== "day" && c.season === "summer" },
+    { id: "lotte", icon: "🐇", name: "Lotte, Momos Freundin", from: "visitors5", hint: "Kommt, wenn Momo richtig glücklich ist.", likes: (c) => c.happy },
+  ];
+  const VISIT_WINDOW = 10 * 60000;
+  function gardenContext(state, now) {
+    const pet = petAt(state.pet, now);
+    return {
+      season: seasonAt(now),
+      weather: weatherAt(now),
+      daytime: daytimeAt(now),
+      crops: state.plots.slice(0, bedCount(state.totalStars)).map((plot) => plot.crop).filter(Boolean),
+      happy: petMood(pet) === "happy",
+    };
+  }
+  /*
+   * The visitor in the garden right now (one per ten minutes, or none), with
+   * its place. null after it was put into the album in this window.
+   */
+  function visitorAt(state, now) {
+    if (!discovered(state, "album")) return null;
+    const window = Math.floor(now / VISIT_WINDOW);
+    if (state.visit === window + 1 || mix(window * 3 + 1) < 0.35) return null;
+    const context = gardenContext(state, now);
+    const open = VISITORS.filter((x) => discovered(state, x.from));
+    // Liked visitors weigh 6, the others 1; new ones count double.
+    const weights = open.map((x) => (x.likes(context) ? 6 : 1) * (state.album[x.id] ? 1 : 2));
+    let roll = mix(window * 3 + 2) * weights.reduce((a, b) => a + b, 0);
+    let visitor = open.at(-1);
+    for (let i = 0; i < open.length; i++) {
+      roll -= weights[i];
+      if (roll < 0) {
+        visitor = open[i];
+        break;
+      }
+    }
+    // Flying visitors in the air, the others on the meadow (Momo walks lower).
+    const y = visitor.fly ? 18 + mix(window * 3 + 4) * 27 : 55 + mix(window * 3 + 4) * 11;
+    return { ...visitor, x: 14 + mix(window * 3 + 3) * 70, y, window };
+  }
+  // Tapping the visitor puts it into the album: "new", "again" or "gone".
+  function collectVisitor(state, now) {
+    const visitor = visitorAt(state, now);
+    if (!visitor) return "gone";
+    state.visit = visitor.window + 1;
+    const first = !state.album[visitor.id];
+    state.album[visitor.id] = Math.min(999, (state.album[visitor.id] || 0) + 1);
+    cheerPet(state, now, 3);
+    return first ? "new" : "again";
+  }
+  // Rain waters every dry bed (only once the weather is discovered).
+  function rainWaters(state, now) {
+    if (!discovered(state, "weather") || weatherAt(now) !== "rain") return 0;
+    let count = 0;
+    for (let i = 0; i < bedCount(state.totalStars); i++)
+      if (water(state, i, now) === "watered") count++;
+    return count;
+  }
+
+  /*
+   * Momo's kitchen: two or three foods make a dish. Dishes fill Momo more and
+   * make him happier than raw food. A wrong mix gives everything back.
+   */
+  const RECIPES = [
+    { id: "bowl", icon: "🥗", name: "Salat-Schüssel", one: "eine Salat-Schüssel", from: "kitchen", needs: ["salad", "carrot"], full: 30, joy: 12 },
+    { id: "shake", icon: "🥤", name: "Erdbeer-Shake", one: "einen Erdbeer-Shake", from: "shake", needs: ["strawberry", "strawberry"], full: 14, joy: 26 },
+    { id: "soup", icon: "🍲", name: "Kürbissuppe", one: "eine Kürbissuppe", from: "soup", needs: ["pumpkin", "carrot"], full: 45, joy: 12 },
+    { id: "cake", icon: "🍰", name: "Möhrenkuchen", one: "einen Möhrenkuchen", from: "cake", needs: ["carrot", "carrot", "apple"], full: 35, joy: 28 },
+    { id: "mash", icon: "🥣", name: "Apfelmus", one: "ein Apfelmus", from: "fruit", needs: ["apple", "apple"], full: 25, joy: 20 },
+    { id: "fruitsalad", icon: "🍨", name: "Obstsalat", one: "einen Obstsalat", from: "fruit", needs: ["strawberry", "apple"], full: 20, joy: 26 },
+    { id: "pie", icon: "🥧", name: "Kürbiskuchen", one: "einen Kürbiskuchen", from: "pie", needs: ["pumpkin", "apple", "carrot"], full: 50, joy: 30 },
+  ];
+  const sameFoods = (a, b) => [...a].sort().join() === [...b].sort().join();
+  // Cooking the foods in the pot: { result: "dish", recipe, first } or { result: "nothing" | "missing" }.
+  function cook(state, foods) {
+    if (!discovered(state, "kitchen") || foods.length < 2 || foods.length > 3) return { result: "nothing" };
+    const counts = {};
+    for (const id of foods) counts[id] = (counts[id] || 0) + 1;
+    if (Object.entries(counts).some(([id, n]) => !CROPS.some((c) => c.id === id) || (state.food[id] || 0) < n))
+      return { result: "missing" };
+    const recipe = RECIPES.find((x) => discovered(state, x.from) && sameFoods(x.needs, foods));
+    if (!recipe) return { result: "nothing" };
+    for (const [id, n] of Object.entries(counts)) {
+      state.food[id] -= n;
+      if (!state.food[id]) delete state.food[id];
+    }
+    state.food[recipe.id] = Math.min(999, (state.food[recipe.id] || 0) + 1);
+    const first = !state.recipes.includes(recipe.id);
+    if (first) state.recipes.push(recipe.id);
+    return { result: "dish", recipe, first };
+  }
+  // Anything Momo can eat: crops and dishes.
+  const FOODS = [...CROPS, ...RECIPES];
+
+  /* Playing with Momo: hide and seek, picking carrots, tricks. */
+  const HIDE_SPOTS = [
+    { x: 14, y: 70, icon: "🌳" }, { x: 86, y: 68, icon: "🌳" }, { x: 50, y: 64, icon: "🌲" },
+    { x: 30, y: 84, icon: "🌲" }, { x: 70, y: 86, icon: "🌳" },
+  ];
+  const hideSpots = (state) => HIDE_SPOTS.slice(0, discovered(state, "hide2") ? 5 : 3);
+  // Found Momo: joy, counted for the album page.
+  function foundMomo(state, now) {
+    state.play.found = Math.min(99999, state.play.found + 1);
+    cheerPet(state, now, 6);
+  }
+  const CATCH_SECONDS = 20;
+  // A round of picking carrots: the best round is kept.
+  function pickedCarrots(state, count, now) {
+    const n = Math.max(0, Math.min(99, Math.floor(count)));
+    const best = n > state.play.best;
+    state.play.best = Math.max(state.play.best, n);
+    cheerPet(state, now, Math.min(15, 3 + Math.floor(n / 2)));
+    return best;
+  }
+  // Tricks Momo learns by playing ball (counted in playPet).
+  const TRICKS = [
+    { id: "roll", icon: "🤸", name: "Purzelbaum", balls: 3 },
+    { id: "wave", icon: "👋", name: "Winken", balls: 8 },
+    { id: "jump", icon: "🦘", name: "Hochsprung", balls: 15 },
+    { id: "dance", icon: "💃", name: "Tanzen", balls: 25 },
+  ];
+  const learnedTricks = (state) => (discovered(state, "tricks") ? TRICKS.filter((x) => state.play.balls >= x.balls) : []);
+
   function newlyUnlocked(before, after) {
     return UNLOCKS.filter((item) => item.at > before && item.at <= after);
   }
@@ -6907,6 +7385,27 @@
     CONFUSABLE,
     CROPS,
     WARDROBE,
+    DISCOVER_DAILY,
+    DISCOVERIES,
+    isDiscovered: discovered,
+    discoverNext,
+    discoverStep,
+    seasonAt,
+    weatherAt,
+    daytimeAt,
+    VISITORS,
+    visitorAt,
+    collectVisitor,
+    rainWaters,
+    RECIPES,
+    FOODS,
+    cook,
+    hideSpots,
+    foundMomo,
+    CATCH_SECONDS,
+    pickedCarrots,
+    TRICKS,
+    learnedTricks,
     WISH_WINDOW,
     BEDS,
     DECOR,
@@ -6920,6 +7419,8 @@
     EXTEND_WORDS,
     SPELL_WORDS,
     WORD_TYPES,
+    NOUNS,
+    NOUN_GROUPS,
     WORDTYPE_WORDS,
     WORDTYPE_SENTENCES,
     TENSE_VERBS,

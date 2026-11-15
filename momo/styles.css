@@ -4125,3 +4125,53 @@ body:has(dialog[open]) {
 .dot-point.shake {
   animation: shake 0.4s ease;
 }
+
+/* ---------- der, die, das; Einzahl und Mehrzahl ---------- */
+.noun-row {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 6px 0 4px;
+  font-size: 2.2rem;
+  font-weight: 800;
+  color: #3e5a36;
+}
+.noun-row .merk-gap {
+  min-width: 2.2em;
+  text-align: center;
+}
+.plural-dash {
+  color: var(--muted);
+}
+.many-icons {
+  display: inline-flex;
+  gap: 2px;
+  font-size: 0.62em;
+}
+.plural-pictures {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 10px;
+}
+.plural-pictures .word-picture {
+  font-size: 4rem;
+  margin: 0;
+}
+.plural-arrow {
+  font-size: 2rem;
+  font-weight: 800;
+  color: var(--muted);
+}
+/* What changes in the plural: Hand – Hände */
+.word-change {
+  padding: 0 1px;
+  border-radius: 4px;
+  background: #ffd98a;
+  color: inherit;
+}
+.group-button {
+  min-width: 128px;
+}

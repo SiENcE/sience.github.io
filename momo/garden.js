@@ -1,7 +1,9 @@
 /*
  * Momo's garden: plant with stars, water, harvest and feed Momo (drag the
  * food to him or tap it), stroke him, play ball and dress him up with
- * things from the treasure chest.
+ * things from the treasure chest. Step by step (core.DISCOVERIES, one a day)
+ * come weather and seasons, visitors for the album, the kitchen, hide and
+ * seek, picking carrots and tricks.
  */
 (function () {
   "use strict";
@@ -67,8 +69,9 @@
     return `${mood}|${state.wardrobe.worn.join(",")}`;
   }
 
+  // Crops and cooked dishes.
   function cropById(id) {
-    return C.CROPS.find((crop) => crop.id === id);
+    return C.FOODS.find((crop) => crop.id === id);
   }
   function currentPlots(state, now) {
     return state.plots.map((plot) => C.plotAt(plot, now));
@@ -137,6 +140,9 @@
         <div class="garden-sky" aria-hidden="true"><span class="garden-sun"></span><span class="living-cloud cloud-a">☁</span><span class="living-cloud cloud-b">☁</span></div>
         <div class="garden-ridge" aria-hidden="true"></div><div class="garden-meadow" aria-hidden="true"></div>
         <div id="garden-decor"></div>
+        <div class="garden-weather" id="garden-weather" aria-hidden="true"></div>
+        <button id="garden-visitor" class="garden-visitor" hidden><span aria-hidden="true"></span></button>
+        <div class="garden-game" id="garden-game" hidden></div>
         <p class="pet-bubble" id="pet-bubble"></p>
         <button id="garden-ball" class="garden-ball" aria-label="Ball werfen, Momo spielt mit" hidden><span aria-hidden="true">⚽</span></button>
         <button id="garden-momo" class="living-momo" aria-label="Momo streicheln"><span class="momo-shadow" aria-hidden="true"></span><span class="momo-wish" id="momo-wish" aria-hidden="true" hidden></span><span id="garden-momo-art"></span><span class="momo-snack" id="momo-snack" aria-hidden="true"></span></button>
@@ -146,6 +152,12 @@
         <div class="needs" id="pet-needs"></div>
         <div class="food-row"><h2>Futter für Momo</h2><p class="food-hint">Zieh das Futter zu Momo – oder tippe drauf.</p><div id="food-list" class="food-list"></div></div>
       </div>
+      <p class="discover-note" id="discover-note"></p>
+      <section class="garden-panel fun-panel" id="fun-panel" hidden aria-labelledby="fun-title">
+        <h2 id="fun-title">Spielen mit Momo</h2>
+        <div class="fun-buttons" id="fun-buttons"></div>
+        <p class="panel-note" id="trick-note" hidden></p>
+      </section>
       <div class="garden-status"><p id="garden-status-text" role="status" aria-live="polite">Tippe auf ein Beet, um etwas zu pflanzen.</p></div>
       <h2 class="beds-title">Deine Beete</h2>
       <div class="beds" id="beds"></div>
@@ -156,6 +168,19 @@
       <h2 class="beds-title treasure-title">Momos Schatzkiste</h2>
       <p class="treasure-note">Übrige Sterne? Hier gibt es Sachen für Momo. Tippe zweimal zum Kaufen.</p>
       <div class="treasure-list" id="treasure-list"></div>
+      <section class="garden-panel kitchen" id="kitchen" hidden aria-labelledby="kitchen-title">
+        <h2 id="kitchen-title">Momos Küche <span aria-hidden="true">🍳</span></h2>
+        <p class="panel-note">Tippe zwei oder drei Sachen in den Topf und koche. Was wird daraus?</p>
+        <div class="kitchen-stove"><div class="pot" id="pot" role="group" aria-label="Topf"></div><div class="kitchen-actions"><button class="button primary" id="cook">Kochen</button><button class="button secondary" id="empty-pot">Ausleeren</button></div></div>
+        <div class="kitchen-foods" id="kitchen-foods"></div>
+        <h3>Kochbuch</h3>
+        <ul class="cookbook" id="cookbook"></ul>
+      </section>
+      <section class="garden-panel album" id="album" hidden aria-labelledby="album-title">
+        <h2 id="album-title">Momos Sammelalbum <small id="album-count"></small></h2>
+        <p class="panel-note">Tiere besuchen den Garten. Tippe sie an, dann kommen sie ins Album.</p>
+        <ul class="album-grid" id="album-grid"></ul>
+      </section>
       <p class="next-unlock" id="next-unlock"></p>`;
     $("#beds").innerHTML = C.BEDS.map(
       (_, index) =>
@@ -195,6 +220,36 @@
       if (item) useItem(item.dataset.item);
     });
     $("#close-seeds").addEventListener("click", closeSeeds);
+    $("#garden-visitor").addEventListener("click", catchVisitor);
+    $("#garden-game").addEventListener("click", (event) => {
+      const spot = event.target.closest("[data-spot]");
+      if (spot) return lookBehind(Number(spot.dataset.spot));
+      const carrot = event.target.closest("[data-carrot]");
+      if (carrot) pickCarrot(carrot);
+    });
+    $("#fun-buttons").addEventListener("click", (event) => {
+      const fun = event.target.closest("[data-fun]");
+      if (fun?.dataset.fun === "hide") startHide();
+      if (fun?.dataset.fun === "catch") startCatch();
+      const trick = event.target.closest("[data-trick]");
+      if (trick) doTrick(trick.dataset.trick);
+    });
+    $("#kitchen-foods").addEventListener("click", (event) => {
+      const food = event.target.closest("[data-cook]");
+      if (food) addToPot(food.dataset.cook);
+    });
+    $("#pot").addEventListener("click", (event) => {
+      const slot = event.target.closest("[data-pot]");
+      if (!slot) return;
+      pot = pot.filter((_, i) => i !== Number(slot.dataset.pot));
+      renderKitchen(api.getState());
+    });
+    $("#cook").addEventListener("click", cookPot);
+    $("#empty-pot").addEventListener("click", () => {
+      pot = [];
+      renderKitchen(api.getState());
+      status("Der Topf ist leer.");
+    });
     $("#garden-decor").addEventListener("click", (event) => {
       const decor = event.target.closest("[data-decor]");
       if (!decor) return;
@@ -230,10 +285,17 @@
     $("#next-unlock").textContent = next
       ? `Noch ${next.at - state.totalStars} ⭐ sammeln, dann bekommst du: ${next.icon} ${next.name}`
       : "Du hast alles freigeschaltet! 🌈";
+    renderWeather(state, now);
+    letItRain(state, now);
+    renderVisitor(state, now);
+    renderAlbum(state);
+    renderKitchen(state);
+    renderFun(state);
+    renderDiscover(state, now);
     if (selectedBed !== null) renderSeeds(state);
   }
   function renderFood(state) {
-    const items = C.CROPS.filter((crop) => state.food[crop.id] > 0);
+    const items = C.FOODS.filter((crop) => state.food[crop.id] > 0);
     // Rebuilding only on change keeps the buttons stable under a dragging finger.
     const key = items.map((crop) => `${crop.id}:${state.food[crop.id]}`).join(",");
     const list = $("#food-list");
@@ -527,7 +589,7 @@
         status(
           result === "wish"
             ? `Mampf, mampf! Juhu, das hat sich Momo gewünscht! ${crop.icon} 💖`
-            : `Mampf, mampf! Momo liebt ${crop.plural}. ${crop.icon}`,
+            : `Mampf, mampf! Momo liebt ${crop.plural || crop.name}. ${crop.icon}`,
         );
         await fly(from, crop.icon);
         eat(crop, result === "wish");
@@ -663,6 +725,323 @@
       });
   }
 
+  /* ---------- Discoveries: weather, visitors, album, kitchen, games ---------- */
+  let pot = [];
+  let game = null;
+  const SEASON_DECOR = { spring: "🌸", summer: "🌼", autumn: "🍂", winter: "❄️" };
+  // Scene look: season, weather and time of day (only once the weather is discovered).
+  function renderWeather(state, now) {
+    const scene = $("#garden-scene");
+    const on = C.isDiscovered(state, "weather");
+    const look = on ? `season-${C.seasonAt(now)} weather-${C.weatherAt(now)} time-${C.daytimeAt(now)}` : "";
+    if (scene.dataset.look === look) return;
+    scene.dataset.look = look;
+    scene.className = `garden-scene ${look}`.trim();
+    const sky = $("#garden-weather");
+    const weather = on ? C.weatherAt(now) : "sun";
+    const drop = weather === "rain" ? "💧" : weather === "snow" ? "❄" : "";
+    sky.innerHTML =
+      (drop ? Array.from({ length: 12 }, (_, i) => `<span class="weather-drop" style="left:${(i * 8.3 + 3) % 100}%;top:${(i * 29) % 70}%;animation-delay:${(i * 0.37) % 2}s">${drop}</span>`).join("") : "") +
+      (on && C.daytimeAt(now) === "night" ? '<span class="garden-moon">🌙</span>' : "") +
+      (on ? `<span class="season-mark" style="left:6%;top:78%">${SEASON_DECOR[C.seasonAt(now)]}</span><span class="season-mark" style="left:92%;top:88%">${SEASON_DECOR[C.seasonAt(now)]}</span>` : "");
+  }
+  // Rain waters dry beds by itself.
+  function letItRain(state, now) {
+    if (!C.isDiscovered(state, "weather") || C.weatherAt(now) !== "rain") return;
+    const dry = currentPlots(state, now)
+      .slice(0, C.bedCount(state.totalStars))
+      .some((plot) => plot.crop && plot.phase === "dry");
+    if (!dry) return;
+    let count = 0;
+    api
+      .save((latest) => {
+        count = C.rainWaters(latest, Date.now());
+      })
+      .then(() => {
+        if (count) status(`Es regnet! Der Regen gießt ${count === 1 ? "ein Beet" : `${count} Beete`} für dich. 🌧️`);
+      });
+  }
+  function renderVisitor(state, now) {
+    const button = $("#garden-visitor");
+    const visitor = game ? null : C.visitorAt(state, now);
+    const key = visitor ? `${visitor.id}|${visitor.window}` : "";
+    if (button.dataset.key === key) return;
+    button.dataset.key = key;
+    button.hidden = !visitor;
+    if (!visitor) return;
+    button.style.left = `${visitor.x}%`;
+    button.style.top = `${visitor.y}%`;
+    button.querySelector("span").textContent = visitor.icon;
+    button.setAttribute("aria-label", `Besuch: ${visitor.name}. Antippen für dein Album`);
+  }
+  function catchVisitor() {
+    const now = Date.now();
+    const visitor = C.visitorAt(api.getState(), now);
+    if (!visitor) return;
+    let result = null;
+    api
+      .save((latest) => {
+        result = C.collectVisitor(latest, Date.now());
+      })
+      .then(() => {
+        if (result === "gone") return;
+        effect(visitor.x, visitor.y - 6, result === "new" ? "🌟" : "💛");
+        status(
+          result === "new"
+            ? `Neu in deinem Album: ${visitor.name}! ${visitor.icon}`
+            : `${visitor.name} ist wieder zu Besuch! ${visitor.icon}`,
+        );
+      });
+  }
+  function renderAlbum(state) {
+    const album = $("#album");
+    album.hidden = !C.isDiscovered(state, "album");
+    if (album.hidden) return;
+    const open = C.VISITORS.filter((x) => C.isDiscovered(state, x.from));
+    const key = open.map((x) => `${x.id}:${state.album[x.id] || 0}`).join();
+    const grid = $("#album-grid");
+    if (grid.dataset.key === key) return;
+    grid.dataset.key = key;
+    const seen = open.filter((x) => state.album[x.id]).length;
+    $("#album-count").textContent = `${seen} von ${open.length}`;
+    grid.innerHTML = open
+      .map((x) =>
+        state.album[x.id]
+          ? `<li class="sticker seen"><span class="sticker-icon" aria-hidden="true">${x.icon}</span><span>${x.name}</span>${state.album[x.id] > 1 ? `<small>${state.album[x.id]}× da</small>` : ""}</li>`
+          : `<li class="sticker"><span class="sticker-icon" aria-hidden="true">❓</span><span>Wer fehlt noch?</span><small>${x.hint}</small></li>`,
+      )
+      .join("");
+  }
+  /* Kitchen: tap foods into the pot (up to three), then cook. */
+  function renderKitchen(state) {
+    const kitchen = $("#kitchen");
+    kitchen.hidden = !C.isDiscovered(state, "kitchen");
+    if (kitchen.hidden) return;
+    // Foods in the pot are taken from the larder only when cooking; what was
+    // eaten meanwhile falls out of the pot again.
+    const kept = [];
+    for (const id of pot) if ((state.food[id] || 0) > kept.filter((x) => x === id).length) kept.push(id);
+    pot = kept;
+    const left = (id) => (state.food[id] || 0) - pot.filter((x) => x === id).length;
+    const crops = C.CROPS.filter((crop) => state.food[crop.id] > 0);
+    const recipes = C.RECIPES.filter((x) => C.isDiscovered(state, x.from));
+    const key = `${crops.map((x) => `${x.id}:${state.food[x.id]}`).join()}|${pot.join()}|${state.recipes.join()}|${recipes.length}`;
+    if (kitchen.dataset.key === key) return;
+    kitchen.dataset.key = key;
+    $("#pot").innerHTML = [0, 1, 2]
+      .map((i) =>
+        pot[i]
+          ? `<button class="pot-slot full" data-pot="${i}" aria-label="${C.FOODS.find((x) => x.id === pot[i]).name} wieder herausnehmen"><span aria-hidden="true">${C.FOODS.find((x) => x.id === pot[i]).icon}</span></button>`
+          : `<span class="pot-slot" aria-hidden="true"></span>`,
+      )
+      .join("");
+    $("#kitchen-foods").innerHTML = crops.length
+      ? crops
+          .map(
+            (crop) =>
+              `<button class="food-button" data-cook="${crop.id}" ${left(crop.id) <= 0 || pot.length >= 3 ? "disabled" : ""} aria-label="${crop.name} in den Topf, ${left(crop.id)} übrig"><span aria-hidden="true">${crop.icon}</span><b>${left(crop.id)}</b></button>`,
+          )
+          .join("")
+      : '<p class="food-empty">Ernte erst etwas, dann kannst du kochen. 🌱</p>';
+    $("#cook").disabled = pot.length < 2;
+    $("#empty-pot").disabled = !pot.length;
+    $("#cookbook").innerHTML = recipes
+      .map((x) => {
+        const icons = x.needs.map((id) => C.CROPS.find((c) => c.id === id).icon).join(" + ");
+        return state.recipes.includes(x.id)
+          ? `<li class="recipe known"><span class="recipe-icon" aria-hidden="true">${x.icon}</span><strong>${x.name}</strong><span>${icons}</span></li>`
+          : `<li class="recipe"><span class="recipe-icon" aria-hidden="true">❓</span><strong>Geheimrezept</strong><span>${x.needs.length} Zutaten, mit ${C.CROPS.find((c) => c.id === x.needs[0]).icon} …</span></li>`;
+      })
+      .join("");
+  }
+  function addToPot(id) {
+    if (pot.length >= 3) return;
+    pot = [...pot, id];
+    renderKitchen(api.getState());
+    status(pot.length === 1 ? "Im Topf! Was kommt noch dazu? 🍳" : "Noch etwas dazu – oder kochen!");
+  }
+  function cookPot() {
+    const foods = [...pot];
+    let outcome = null;
+    api
+      .save((latest) => {
+        outcome = C.cook(latest, foods);
+      })
+      .then(() => {
+        if (outcome.result === "dish") {
+          pot = [];
+          renderKitchen(api.getState());
+          effect(momoX, momoY - 30, outcome.recipe.icon);
+          status(
+            outcome.first
+              ? `Neues Rezept entdeckt: ${outcome.recipe.name}! ${outcome.recipe.icon} Gib es Momo.`
+              : `Fertig: ${outcome.recipe.one}! ${outcome.recipe.icon} Gib es Momo.`,
+          );
+          return;
+        }
+        // Nothing is lost: the foods stay in the pot, the child can change them.
+        status(
+          outcome.result === "missing"
+            ? "Davon ist nicht mehr genug da. Nimm etwas aus dem Topf. 🤔"
+            : "Hmm, daraus wird nichts. Probier etwas anderes! 🤔",
+        );
+        const potBox = $("#pot");
+        potBox.classList.remove("shake");
+        void potBox.offsetWidth;
+        potBox.classList.add("shake");
+      });
+  }
+  /* Playing with Momo */
+  function renderFun(state) {
+    const panel = $("#fun-panel");
+    const tricks = C.learnedTricks(state);
+    const hide = C.isDiscovered(state, "hide");
+    const pick = C.isDiscovered(state, "catch");
+    const learn = C.isDiscovered(state, "tricks");
+    panel.hidden = !hide && !pick && !learn;
+    const key = `${hide}|${pick}|${learn}|${tricks.map((x) => x.id).join()}|${Boolean(game)}|${state.play.best}|${state.wardrobe.owned.includes("ball")}`;
+    if (panel.dataset.key === key) return;
+    panel.dataset.key = key;
+    const next = C.TRICKS.find((x) => !tricks.includes(x));
+    $("#fun-buttons").innerHTML = [
+      hide ? `<button class="fun-button" data-fun="hide" ${game ? "disabled" : ""}><span aria-hidden="true">🌳</span> Verstecken</button>` : "",
+      pick ? `<button class="fun-button" data-fun="catch" ${game ? "disabled" : ""}><span aria-hidden="true">🥕</span> Möhren pflücken${state.play.best ? `<small>Rekord: ${state.play.best}</small>` : ""}</button>` : "",
+      ...tricks.map((x) => `<button class="fun-button" data-trick="${x.id}" ${game ? "disabled" : ""}><span aria-hidden="true">${x.icon}</span> ${x.name}</button>`),
+    ].join("");
+    $("#trick-note").hidden = !learn || !next;
+    $("#trick-note").textContent = !next
+      ? ""
+      : state.wardrobe.owned.includes("ball")
+        ? `Spiel Ball mit Momo: Nach ${next.balls - state.play.balls > 1 ? `${next.balls - state.play.balls} Würfen` : "einem Wurf"} kann er ${next.name}! ${next.icon}`
+        : "Mit dem Ball aus der Schatzkiste lernt Momo Kunststücke. ⚽";
+  }
+  function startHide() {
+    if (game) return;
+    const spots = C.hideSpots(api.getState());
+    game = { kind: "hide", at: Math.floor(Math.random() * spots.length), tries: 0 };
+    $("#garden-momo").hidden = true;
+    $("#garden-game").hidden = false;
+    $("#garden-game").innerHTML = spots
+      .map((spot, i) => `<button class="hide-spot" data-spot="${i}" style="left:${spot.x}%;top:${spot.y}%" aria-label="Versteck ${i + 1}"><span aria-hidden="true">${spot.icon}</span></button>`)
+      .join("");
+    status("Momo hat sich versteckt! Wo ist er? Tippe auf einen Baum. 🌳");
+    render();
+  }
+  function lookBehind(index) {
+    if (game?.kind !== "hide") return;
+    const spot = C.hideSpots(api.getState())[index];
+    const button = $(`[data-spot="${index}"]`);
+    if (index !== game.at) {
+      game.tries++;
+      button.classList.remove("shake");
+      void button.offsetWidth;
+      button.classList.add("shake");
+      button.disabled = true;
+      status(game.tries === 1 ? "Hier ist er nicht. Such weiter! 🔍" : "Auch nicht hier … Wo kann er noch sein?");
+      return;
+    }
+    const tries = game.tries;
+    api.save((latest) => C.foundMomo(latest, Date.now()));
+    endGame();
+    momoX = spot.x;
+    momoY = spot.y + 6;
+    positionMomo();
+    $("#garden-momo").classList.add("cheering");
+    later(() => $("#garden-momo").classList.remove("cheering"), 1400);
+    effect(spot.x, spot.y - 14, "🎉");
+    status(tries === 0 ? "Gefunden! Beim ersten Versuch! 🎉" : "Gefunden! Momo kichert. Noch einmal? 🎉");
+  }
+  function startCatch() {
+    if (game) return;
+    game = { kind: "catch", count: 0, left: C.CATCH_SECONDS, id: 0 };
+    $("#garden-game").hidden = false;
+    $("#garden-game").innerHTML = `<span class="catch-timer" id="catch-timer" role="timer">⏱ ${game.left}</span><span class="catch-count" id="catch-count">🥕 0</span>`;
+    status("Schnell! Tippe die Möhren an, bevor sie wieder verschwinden. 🥕");
+    render();
+    game.tick = setInterval(catchTick, 1000);
+    game.spawn = setInterval(spawnCarrot, 750);
+    spawnCarrot();
+  }
+  function spawnCarrot() {
+    if (game?.kind !== "catch") return;
+    const id = ++game.id;
+    const button = document.createElement("button");
+    button.className = "catch-carrot";
+    button.dataset.carrot = id;
+    button.style.left = `${10 + Math.random() * 80}%`;
+    button.style.top = `${58 + Math.random() * 30}%`;
+    button.setAttribute("aria-label", "Möhre pflücken");
+    button.innerHTML = '<span aria-hidden="true">🥕</span>';
+    $("#garden-game").append(button);
+    later(() => button.remove(), 1700);
+  }
+  function pickCarrot(button) {
+    if (game?.kind !== "catch") return;
+    game.count++;
+    $("#catch-count").textContent = `🥕 ${game.count}`;
+    const box = button.getBoundingClientRect();
+    const scene = $("#garden-scene").getBoundingClientRect();
+    effect(((box.left + box.width / 2 - scene.left) / scene.width) * 100, ((box.top - scene.top) / scene.height) * 100, "✨");
+    button.remove();
+  }
+  function catchTick() {
+    if (game?.kind !== "catch") return;
+    game.left--;
+    $("#catch-timer").textContent = `⏱ ${game.left}`;
+    if (game.left > 0) return;
+    const count = game.count;
+    let best = false;
+    endGame();
+    api
+      .save((latest) => {
+        best = C.pickedCarrots(latest, count, Date.now());
+      })
+      .then(() => {
+        status(
+          count === 0
+            ? "Die Möhren waren schnell! Nächstes Mal klappt es. 🥕"
+            : `Du hast ${count} ${count === 1 ? "Möhre" : "Möhren"} gepflückt!${best ? " Neuer Rekord! 🏆" : ""} Momo freut sich. 🥕`,
+        );
+        effect(momoX, momoY - 30, best ? "🏆" : "💛");
+      });
+  }
+  function endGame() {
+    if (!game) return;
+    clearInterval(game.tick);
+    clearInterval(game.spawn);
+    game = null;
+    $("#garden-game").hidden = true;
+    $("#garden-game").replaceChildren();
+    $("#garden-momo").hidden = false;
+    render();
+  }
+  function doTrick(id) {
+    const trick = C.TRICKS.find((x) => x.id === id);
+    const momo = $("#garden-momo");
+    roamWait = 3000;
+    destination = null;
+    momo.classList.remove(...C.TRICKS.map((x) => `trick-${x.id}`));
+    void momo.offsetWidth;
+    momo.classList.add(`trick-${id}`);
+    later(() => momo.classList.remove(`trick-${id}`), 1500);
+    effect(momoX, momoY - 30, trick.icon);
+    api.save((latest) => C.cuddlePet(latest, Date.now()));
+    status(`Momo macht: ${trick.name}! ${trick.icon} Toll!`);
+  }
+  // What comes next in the garden, and what is still missing for it.
+  function renderDiscover(state, now) {
+    const next = C.discoverNext(state, now);
+    $("#discover-note").textContent = !next
+      ? "Du hast alle Überraschungen im Garten entdeckt! 🌈"
+      : next.total
+        ? `Nächste Überraschung im Garten: noch ${next.total} ⭐ sammeln.`
+        : next.tomorrow
+          ? "Heute gab es schon eine Überraschung. Die nächste wartet an einem anderen Tag. 🌙"
+          : next.today
+            ? `Nächste Überraschung im Garten: heute noch ${next.today} ⭐ sammeln.`
+            : "Spiel eine Runde, dann gibt es eine Überraschung im Garten! 🎁";
+  }
+
   function positionMomo() {
     const momo = $("#garden-momo");
     momo.style.left = `${momoX}%`;
@@ -670,6 +1049,7 @@
   }
   function step() {
     const momo = $("#garden-momo");
+    if (game?.kind === "hide") return;
     if (roamWait > 0) {
       roamWait -= 100;
       return;
@@ -712,6 +1092,7 @@
       $("#garden-effects")?.replaceChildren();
       $("#momo-snack")?.classList.remove("biting");
       chasingBall = false;
+      endGame();
       if (drag) endDrag(null);
       if (selectedBed !== null) {
         selectedBed = null;
