@@ -341,7 +341,7 @@
       : "Keine englische Stimme gefunden. Die Englisch-Spiele zeigen dann einen Vorlesetext für Erwachsene. Englische Stimmen lassen sich meist in den Spracheinstellungen des Geräts nachinstallieren.";
     if (currentView === "game" && game && !game.answered) {
       showSpeechState();
-      if (wasMissing && !voiceNotice() && !$("#settings-dialog").open) speakTask();
+      if (wasMissing && !voiceNotice() && !$("#settings-dialog").open) speakTask(null, true);
     }
   }
 
@@ -474,6 +474,8 @@
       question: null,
       answered: false,
       mistakes: 0,
+      // The instruction said last in this round (brief speech mode).
+      lastInstruction: null,
     };
     lastTick = Date.now();
     // Back on the home screen, "Spielen" offers another game.
@@ -551,8 +553,27 @@
     }
   }
   const taskSpeech = () => game.speech ?? game.question.speech;
-  function speakTask(button = null) {
-    speak([instruction().speech, taskSpeech()], button);
+  const sameSpeech = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+  /*
+   * Reads the instruction and the task. With "Nur das Wichtigste vorlesen"
+   * the automatic reading skips an instruction already said in this round;
+   * the task itself (word, sound, numbers) is always read. The 🔊 button
+   * reads everything.
+   */
+  function speakTask(button = null, auto = false) {
+    const said = instruction().speech;
+    const skip = auto && state.settings.brief && sameSpeech(said, game.lastInstruction);
+    if (!skip) {
+      game.lastInstruction = said;
+      game.explained = true;
+    }
+    speak([skip ? null : said, taskSpeech()], button);
+  }
+  // Brief mode: a task whose instruction was skipped is explained after a mistake.
+  function explainOnce() {
+    if (!state.settings.brief || game.explained) return [];
+    game.explained = true;
+    return [instruction().speech];
   }
   function nextTask() {
     stopSpeech();
@@ -569,6 +590,7 @@
     // Games with several steps (dot pictures) speak the step that is asked now.
     game.speech = null;
     game.tapLaut = null;
+    game.explained = false;
     game.taskStart = Date.now();
     setFeedback("", "");
     setMomo("ok");
@@ -584,7 +606,7 @@
     $("#speech-notice").hidden = true;
     renderTask();
     // Sound files still play without a voice; speak() then shows the reading aid.
-    if (state.settings.autoSpeak) speakTask();
+    if (state.settings.autoSpeak) speakTask(null, true);
     else if (voiceNotice()) revealSpeechFallback(voiceNotice());
     $("#game-title").focus({ preventScroll: true });
     $(".game-card").scrollIntoView({ block: "nearest", behavior: "instant" });
@@ -726,6 +748,20 @@
   function answer(letter, button) {
     if (!game || game.answered) return;
     const q = game.question;
+    if (game.mode === "abcwords" || game.mode === "capital") {
+      // Word cards in ABC order, or the words of a sentence that get a capital.
+      const cards = game.mode === "abcwords";
+      const right = cards
+        ? letter === q.order[game.filled.length]
+        : q.answers.includes(letter) && !game.filled.includes(letter);
+      if (!right) return mistake(cards ? null : button, button, letter);
+      D.reveal(q, $("#task-area"), letter);
+      game.filled.push(letter);
+      button.disabled = true;
+      if (game.filled.length === (cards ? q.order : q.answers).length) return solved();
+      $("#task-area [data-answer]:not(:disabled)")?.focus({ preventScroll: true });
+      return;
+    }
     if (game.mode === "order" || game.mode === "sort") {
       const numbers = game.mode === "sort";
       const sequence = numbers ? q.order : [...q.answer];
@@ -881,13 +917,13 @@
         $("#merk-tip").textContent = rule.text;
         $("#merk-tip").hidden = false;
         setFeedback(message, "try-again");
-        autoSpeak([`Tipp: ${rule.speech}`, q.speech]);
+        autoSpeak([`Tipp: ${rule.speech}`, ...explainOnce(), q.speech]);
         return;
       }
     } else if (viewFor(game.mode)) {
       const hint = viewFor(game.mode).hint(q, n, picked, $("#task-area"), game.built);
       setFeedback(hint.text, "try-again");
-      autoSpeak([hint.speech, hint.replay !== undefined ? hint.replay : taskSpeech()]);
+      autoSpeak([hint.speech, ...explainOnce(), hint.replay !== undefined ? hint.replay : taskSpeech()]);
       return;
     } else if (game.mode === "blend") {
       // Shorter pauses melt the sounds together.
@@ -923,7 +959,7 @@
       const sound = picked && !C.AMBIGUOUS_LAUTE.includes(picked) ? picked : null;
       const spokenWrong = `${sound ? "Der" : "Dieser Buchstabe"} ${wrong} ${next}`;
       if (state.settings.autoSpeak)
-        speak([...(sound ? [{ laut: sound }] : []), spokenWrong]);
+        speak([...(sound ? [{ laut: sound }] : []), spokenWrong, ...explainOnce()]);
       else if (sound) speak([{ laut: sound }]);
       return;
     } else {
@@ -933,6 +969,7 @@
     setFeedback(message, "try-again");
     autoSpeak([
       message.replace(/[^\p{L}\p{N}\s.,!?–]/gu, ""),
+      ...explainOnce(),
       ...(Array.isArray(replay) ? replay : [replay]),
     ]);
   }
@@ -994,19 +1031,23 @@
       }
     });
     if (game !== current) return;
-    let message;
+    // The praise, then what comes next. With "Nur das Wichtigste vorlesen"
+    // the voice says only the praise; the text stays complete.
+    const brief = state.settings.brief;
+    let message = firstTry ? praise[Math.floor(Math.random() * praise.length)] : "Geschafft!";
+    let announce = "";
     if (firstTry) {
-      message = praise[Math.floor(Math.random() * praise.length)];
-      if (step.change === "up" && !finished)
-        message += " Jetzt wird es ein bisschen kniffliger! 🚀";
+      if (step.change === "up" && !finished) announce = " Jetzt wird es ein bisschen kniffliger! 🚀";
     } else if (step.change === "down") {
-      message = "Geschafft! Die nächste Aufgabe ist etwas leichter. 💛";
+      announce = " Die nächste Aufgabe ist etwas leichter. 💛";
     } else {
-      message = "Geschafft! Jetzt üben wir das noch einmal. 💛";
+      announce = " Jetzt üben wir das noch einmal. 💛";
     }
+    const said = brief ? message : message + announce;
+    message += announce;
     // What comes before the praise is said before it too, so voice and
     // text keep the same order.
-    let praiseSpoken = [message.replace(/[^\p{L}\p{N}\s.,!?–]/gu, "")];
+    let praiseSpoken = [said.replace(/[^\p{L}\p{N}\s.,!?–]/gu, "")];
     let before = [];
     if (game.mode === "blend") {
       message = `${game.question.answer}! ${message}`;
@@ -1028,6 +1069,8 @@
       message = `${q.explain.text} ${message}`;
       before = [q.explain.speech];
     }
+    // Brief mode: explanations only after mistakes.
+    if (brief && firstTry) before = [];
     const spoken = [...before, ...praiseSpoken];
     if (game.alternative)
       message += ` So klingt auch ${displayLetter(game.alternative)}. Meistens schreibt man aber ${displayLetter(game.question.answer)}.`;
@@ -1162,6 +1205,7 @@
     updateVoices();
     $("#speech-rate").value = String(state.settings.rate);
     $("#auto-speak").checked = state.settings.autoSpeak;
+    $("#brief-speech").checked = state.settings.brief;
     $("#speech-on").checked = state.settings.speech;
     $("#speech-options").disabled = !state.settings.speech;
     $("#lowercase").checked = state.settings.lowercase;
@@ -1339,6 +1383,12 @@
     if (!value) stopSpeech();
     save((latest) => {
       latest.settings.autoSpeak = value;
+    });
+  });
+  $("#brief-speech").addEventListener("change", (event) => {
+    const value = event.target.checked;
+    save((latest) => {
+      latest.settings.brief = value;
     });
   });
   $("#lowercase").addEventListener("change", async (event) => {

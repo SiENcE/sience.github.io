@@ -4175,3 +4175,97 @@ body:has(dialog[open]) {
 .group-button {
   min-width: 128px;
 }
+/* ABC words: word cards in ABC order */
+.word-slots {
+  flex-wrap: wrap;
+}
+.word-slots .word-slot {
+  width: auto;
+  min-width: 108px;
+  height: auto;
+  min-height: 64px;
+  padding: 4px 12px;
+  grid-auto-flow: column;
+  gap: 6px;
+  font-size: 1.4rem;
+}
+.word-cards .word-card {
+  width: auto;
+  min-width: 108px;
+  height: auto;
+  min-height: 64px;
+  padding: 8px 14px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  font-size: 1.5rem;
+}
+.word-card-icon {
+  font-size: 1.8rem;
+  line-height: 1;
+}
+.abc-mark {
+  padding: 0 1px;
+  border-radius: 4px;
+  background: #ffd98a;
+  color: inherit;
+}
+/* Capital letters: the words of the sentence are buttons */
+.capital-sentence {
+  max-width: 600px;
+  margin: 10px auto 4px;
+  font-size: 1.5rem;
+  font-weight: 800;
+  line-height: 2.3;
+  color: #3e5a36;
+}
+.word-button {
+  min-height: 48px;
+  margin: 3px 0;
+  padding: 2px 10px;
+  border: 2px solid #d8e2c8;
+  border-radius: 12px;
+  background: #fff;
+  box-shadow: 0 3px 0 #d8e2c8;
+  color: #3e5a36;
+  font: inherit;
+  cursor: pointer;
+}
+.word-button:disabled {
+  cursor: default;
+}
+.word-button.found {
+  background: #dcedc6;
+  border-color: #8fb575;
+  box-shadow: 0 3px 0 #8fb575;
+  animation: star-pop 0.4s ease;
+}
+.word-button.wrong {
+  opacity: 0.4;
+}
+.word-button.hint {
+  animation: hint-glow 0.9s ease-in-out infinite alternate;
+  border-color: var(--gold);
+}
+.word-button.shake {
+  animation: shake 0.4s ease;
+}
+@media (max-width: 420px) {
+  .word-slots .word-slot,
+  .word-cards .word-card {
+    min-width: 82px;
+    font-size: 1.2rem;
+  }
+  .capital-sentence {
+    font-size: 1.25rem;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .word-button.found,
+  .word-button.hint,
+  .word-button.shake {
+    animation: none;
+  }
+}

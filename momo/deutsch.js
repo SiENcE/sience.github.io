@@ -1,6 +1,7 @@
 /*
  * Views of the newer German games (syllables, lengthening words, spelling
- * detective, word types, tenses, articles, singular and plural): task markup, stepped help and the revealed
+ * detective, word types, tenses, articles, singular and plural, ABC words,
+ * capital letters, endings -el/-en/-er): task markup, stepped help and the revealed
  * answer, with the same interface as math.js. Rules and words come from
  * core.js; the flow stays in app.js.
  * The voice never gets a single letter: syllables have two letters or more,
@@ -11,7 +12,7 @@
   "use strict";
   const C = window.Wiese;
   const W = C.numberWord;
-  const MODES = ["syllables", "extend", "spell", "wordtype", "tense", "article", "plural"];
+  const MODES = ["syllables", "extend", "spell", "wordtype", "tense", "article", "plural", "abcwords", "capital", "ending"];
   const same = (text) => ({ text, speech: text });
   const capitalize = (text) => text[0].toUpperCase() + text.slice(1);
   // Probes that prove a word type ("der Hund", "ich laufe", "sehr groß").
@@ -133,7 +134,143 @@
     };
   }
 
+  /*
+   * ABC words: word cards tapped in ABC order into numbered slots. Capital
+   * letters: the words of a lower-case sentence are tapped. Both are tapped
+   * step by step; app.js checks each tap and calls reveal for a right one.
+   */
+  const abcLetter = (letter) => `<span class="abc-help-letter">${letter}</span>`;
+  function markLetter(word, at) {
+    return `${word.slice(0, at)}<mark class="abc-mark">${word[at]}</mark>${word.slice(at + 1)}`;
+  }
+  function abcWordsMarkup(q) {
+    const icon = (word) => (q.picture ? `<span class="word-card-icon" aria-hidden="true">${q.icons[word]}</span>` : "");
+    const slots = q.order
+      .map((_, i) => `<div class="order-slot word-slot" aria-label="Platz ${i + 1}, noch leer"><span>${i + 1}</span></div>`)
+      .join("");
+    const cards = q.cards
+      .map((word) => `<button class="letter-button word-card" data-answer="${word}" aria-label="${word}">${icon(word)}<span class="word-card-text">${word}</span></button>`)
+      .join("");
+    return `<div class="order-slots word-slots" aria-label="Deine Reihe">${slots}</div><div class="order-cards word-cards">${cards}</div><div class="abc-help" id="abc-help" hidden><span class="abc-help-label">ABC-Hilfe</span>${[...q.help].map(abcLetter).join("")}</div>`;
+  }
+  const CAPITAL_HELP = {
+    N: "Nomen schreibt man groß. Probe: Passt der, die oder das davor?",
+    E: "Namen von Menschen, Tieren und Orten schreibt man groß.",
+    S: "Das erste Wort im Satz schreibt man groß.",
+    T: "Mit das, dem, beim oder zum davor wird ein Verb zum Nomen. Auch Gefühle sind Nomen.",
+  };
+  const capitalRules = (q) =>
+    ["N", ...(q.names ? ["E"] : []), ...(q.sentenceStart ? ["S"] : []), ...(q.tricky ? ["T"] : [])].map((x) => CAPITAL_HELP[x]);
+  function capitalMarkup(q, listen) {
+    const words = q.tokens
+      .map((x, i) =>
+        x.tappable
+          ? `<button class="word-button" data-answer="${i}" aria-label="${x.shown}">${x.shown}</button>${x.punct}`
+          : `<span class="word-given">${x.shown}</span>${x.punct}`,
+      )
+      .join(" ");
+    return `${listen("Satz anhören")}<p class="capital-sentence">${words}</p><ul class="type-help" id="capital-help" hidden>${capitalRules(q).map((x) => `<li>${x}</li>`).join("")}</ul>`;
+  }
+  // A right tap: the word gets its capital, or the card moves into its slot.
+  function tappedReveal(q, root, value) {
+    if (q.mode === "capital") {
+      const button = root.querySelector(`[data-answer="${value}"]`);
+      const word = q.tokens[Number(value)].word;
+      button.textContent = word;
+      button.setAttribute("aria-label", word);
+      button.classList.remove("hint");
+      button.classList.add("found");
+      return;
+    }
+    const slot = root.querySelector(".word-slot:not(.filled)");
+    slot.classList.add("filled");
+    slot.innerHTML = `${q.picture ? `<span class="word-card-icon" aria-hidden="true">${q.icons[value]}</span>` : ""}<span>${value}</span>`;
+    slot.setAttribute("aria-label", `Platz ${q.order.indexOf(value) + 1}: ${value}`);
+  }
+  /*
+   * Help in steps: the rule (capital letters) or where to look (ABC words),
+   * then the visible rules or the deciding letters with an ABC strip, and
+   * from the third mistake the next right word lights up.
+   */
+  function tappedHint(q, n, picked, root) {
+    const left = (values) => values.filter((x) => !root.querySelector(`[data-answer="${x}"]`)?.disabled);
+    let named = null;
+    let tip;
+    if (q.mode === "capital") {
+      const word = picked == null ? null : q.tokens[Number(picked)]?.word;
+      if (word) named = same(`„${word}“ schreibt man klein.`);
+      if (word) named.speech = `${word} schreibt man klein.`;
+      if (n === 1) {
+        const rules = capitalRules(q);
+        tip = { text: rules.join(" "), speech: rules };
+      } else if (n === 2) {
+        root.querySelector("#capital-help").hidden = false;
+        tip = same("Schau dir die Regeln an. Mach bei jedem Wort die Probe.");
+      } else {
+        root.querySelector(`[data-answer="${left(q.answers)[0]}"]`)?.classList.add("hint");
+        tip = same("Schau, welches Wort leuchtet.");
+      }
+    } else {
+      if (picked) named = same(`${picked} kommt noch nicht dran.`);
+      if (n === 1)
+        tip = same(
+          q.shared
+            ? "Schau auf den ersten Buchstaben. Ist er gleich, schau auf den nächsten."
+            : "Schau auf den ersten Buchstaben. Welcher kommt im ABC zuerst?",
+        );
+      else if (n === 2) {
+        // The letters that decide the order are marked, and the ABC strip shows.
+        root.querySelectorAll(".word-card:not(:disabled) .word-card-text").forEach((element) => {
+          const word = element.closest("[data-answer]").dataset.answer;
+          element.innerHTML = markLetter(word, q.marks[word]);
+        });
+        root.querySelector("#abc-help").hidden = false;
+        tip = same("Schau auf die markierten Buchstaben. Das ABC hilft dir.");
+      } else {
+        root.querySelector(`[data-answer="${left(q.order)[0]}"]`)?.classList.add("hint");
+        tip = same("Schau, welche Karte leuchtet.");
+      }
+    }
+    return {
+      text: [named?.text, tip.text].filter(Boolean).join(" "),
+      speech: [named?.speech, tip.speech].flat().filter(Boolean),
+      // The sentence is not read again after every mistake.
+      replay: null,
+    };
+  }
+
+  /*
+   * el, en oder er? The endings and the misspelled words are only shown,
+   * never spoken (the voice would read "el" as a letter name).
+   */
+  function endingMarkup(q, listen, picture) {
+    const word = q.ask === "ending" ? `<div class="merk-word" aria-label="Wort mit Lücke">${q.stem}${gapMark}</div>` : "";
+    return `${picture}${listen("Wort anhören")}${word}<div class="syllable-row" id="ending-help" hidden></div>${buttons(q.choices, "merk-choice")}`;
+  }
+  // First the rule, then Momo claps the word; the last syllable keeps its gap.
+  function endingTip(q, n, root) {
+    if (n === 1) return q.tip;
+    const help = root.querySelector("#ending-help");
+    const last = q.syllables.at(-1);
+    help.innerHTML = [...q.syllables.slice(0, -1), `${last.slice(0, -2)}?`]
+      .map((x) => `<span class="syllable arc">${x}</span>`)
+      .join("");
+    help.hidden = false;
+    return { text: "Hör zu, wie Momo klatscht. Hör genau auf die letzte Silbe.", speech: ["Hör zu, wie Momo klatscht:", ...q.syllables] };
+  }
+
   function instruction(q) {
+    if (q.mode === "ending")
+      return q.ask === "ending"
+        ? same("Hör gut zu: Wie endet das Wort?")
+        : same("Hör gut zu: Welches Wort ist richtig geschrieben?");
+    if (q.mode === "abcwords") return same("Tippe die Wörter in der ABC-Reihenfolge an.");
+    if (q.mode === "capital")
+      return same(
+        q.sentenceStart
+          ? "Welche Wörter schreibt man groß? Tippe sie an. Denk auch an den Satzanfang!"
+          : "Welche Wörter schreibt man groß? Tippe sie an.",
+      );
     if (q.mode === "article" || q.mode === "plural") return nounInstruction(q);
     if (q.mode === "syllables")
       return same(
@@ -164,8 +301,11 @@
   }
   const gapMark = '<span class="merk-gap" data-reveal>?</span>';
   function markup(q, listen) {
+    if (q.mode === "abcwords") return abcWordsMarkup(q);
+    if (q.mode === "capital") return capitalMarkup(q, listen);
     if (q.mode === "article" || q.mode === "plural") return nounMarkup(q, listen);
     const picture = `<div class="word-picture${q.picture ? "" : " no-picture"}" id="word-picture" aria-hidden="true">${q.picture ? q.icon : "👂"}</div>`;
+    if (q.mode === "ending") return endingMarkup(q, listen, picture);
     if (q.mode === "syllables") {
       if (q.ask === "count")
         return `${picture}${listen("Wort anhören")}<div class="syllable-row" id="syllable-help" hidden>${q.syllables.map((syllable) => `<span class="syllable arc">${syllable}</span>`).join("")}</div>${buttons(q.choices, "number-button")}`;
@@ -202,6 +342,7 @@
   }
 
   function reveal(q, root, value) {
+    if (q.mode === "abcwords" || q.mode === "capital") return tappedReveal(q, root, value);
     if (q.mode === "article" || q.mode === "plural") return nounReveal(q, root, value);
     if (q.mode === "wordtype") {
       // Now the word shows in its real spelling (nouns with a capital).
@@ -220,6 +361,7 @@
     if (picked == null) return null;
     if (q.mode === "extend")
       return { text: `${picked} passt nicht.`, speech: "Dieser Buchstabe passt nicht." };
+    if (q.mode === "ending") return { text: `„${picked}“ passt nicht.`, speech: "Das passt nicht." };
     if (q.say?.[picked]) return { text: `${q.labels[picked]} passt nicht.`, speech: `${q.say[picked]} passt nicht.` };
     // Spelling choices are letters: shown, never spoken.
     if (q.mode === "spell") return { text: `${picked} passt nicht.`, speech: "Das passt nicht." };
@@ -236,6 +378,7 @@
    * the lengthened word), and for counting the syllable arcs appear.
    */
   function hint(q, n, picked, root) {
+    if (q.mode === "abcwords" || q.mode === "capital") return tappedHint(q, n, picked, root);
     let tip;
     if (q.mode === "syllables") {
       if (n === 1)
@@ -297,6 +440,8 @@
       }
     } else if (q.mode === "article" || q.mode === "plural") {
       tip = nounTip(q, n, root);
+    } else if (q.mode === "ending") {
+      tip = endingTip(q, n, root);
     } else {
       // Only two endings, so only one mistake is possible: Momo lengthens the
       // word right away and shows it with the same gap.

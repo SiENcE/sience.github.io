@@ -72,6 +72,7 @@
     { id: "missing", icon: "🧩", title: "Wer fehlt?", color: "yellow", grades: { 1: 0, 2: 4 } },
     { id: "neighbor", icon: "🐛", title: "ABC-Nachbarn", color: "sky", grades: { 1: 0, 2: 4 } },
     { id: "order", icon: "🔤", title: "ABC-Werkstatt", color: "lavender", grades: { 1: 0, 2: 4 } },
+    { id: "abcwords", icon: "📚", title: "ABC-Wörter", color: "mint", grades: { 2: 0, 3: 5 } },
     { id: "memory", icon: "🎒", title: "Wörter-Rucksack", color: "rose", together: true, grades: { 1: 0, 2: 3 } },
     { id: "echo", icon: "🦜", title: "Quatschwort-Echo", color: "lavender", together: true, grades: { 1: 0, 2: 3 } },
     { id: "movement", icon: "👏", title: "Mitmach-Spiel", color: "peach", together: true, grades: { 1: 0, 2: 3 } },
@@ -106,6 +107,8 @@
     { id: "syllables", icon: "🥁", title: "Silben klatschen", color: "peach", grades: { 1: 0, 2: 4 } },
     { id: "extend", icon: "🐍", title: "Wörter verlängern", color: "mint", grades: { 2: 0 } },
     { id: "spell", icon: "🔍", title: "Schreib-Detektiv", color: "lavender", grades: { 2: 0, 3: 3, 4: 6 } },
+    { id: "capital", icon: "🔠", title: "Groß oder klein?", color: "rose", grades: { 2: 0, 3: 4 } },
+    { id: "ending", icon: "🐞", title: "el, en oder er?", color: "sky", grades: { 2: 0, 3: 4 } },
     { id: "wordtype", icon: "🏷️", title: "Wortarten", color: "sky", grades: { 2: 0, 3: 3, 4: 6 } },
     { id: "tense", icon: "⏳", title: "Zeitformen", color: "rose", grades: { 3: 0, 4: 3 } },
     { id: "article", icon: "🏷️", title: "der, die, das", color: "mint", grades: { 1: 0, 2: 2 } },
@@ -144,7 +147,7 @@
       title: "ABC üben",
       report: "ABC & Reihenfolge",
       color: "lavender",
-      games: ["missing", "neighbor", "order"],
+      games: ["missing", "neighbor", "order", "abcwords"],
     },
     {
       id: "spelling",
@@ -153,7 +156,7 @@
       title: "Richtig schreiben",
       report: "Rechtschreiben",
       color: "yellow",
-      games: ["syllables", "extend", "merk", "spell"],
+      games: ["syllables", "extend", "merk", "spell", "capital", "ending"],
     },
     {
       id: "grammar",
@@ -481,6 +484,18 @@
       { count: 3, reverse: true, range: ALPHABET, label: "3 rückwärts" },
       { count: 4, reverse: true, range: ALPHABET, label: "4 rückwärts" },
       { count: 5, gaps: true, range: ALPHABET, label: "5 mit Lücken" },
+    ],
+    // Word cards in ABC order; "prefix" letters are the same, the next decides.
+    abcwords: [
+      { count: 3, picture: true, label: "3 Wörter mit Bild" },
+      { count: 4, picture: true, label: "4 Wörter mit Bild" },
+      { count: 4, picture: false, label: "4 Wörter ohne Bild" },
+      { count: 3, prefix: 1, picture: true, label: "gleicher Anfang: der 2. Buchstabe zählt" },
+      { count: 5, picture: false, label: "5 Wörter" },
+      { count: 4, prefix: 1, picture: false, label: "4 Wörter mit gleichem Anfang" },
+      { count: 5, pair: true, picture: false, label: "gemischt: 1. und 2. Buchstabe" },
+      { count: 3, prefix: 2, picture: false, label: "der 3. Buchstabe zählt" },
+      { count: 5, pair: true, prefix: 2, picture: false, label: "gemischt: bis zum 3. Buchstaben" },
     ],
     neighbor: [
       { dir: "after", range: "ABCDEFGHIJKLM", choices: 3, label: "danach, A–M" },
@@ -1030,6 +1045,26 @@
         choices: 2,
         label: "alles gemischt",
       },
+    ],
+    // Capital letters: tap the words of a lower-case sentence that are written
+    // with a capital (nouns, names, the start, verbs used as nouns).
+    capital: [
+      { min: 1, max: 1, label: "ein Nomen im Satz" },
+      { min: 2, max: 3, label: "mehrere Nomen" },
+      { min: 1, max: 3, names: true, label: "auch Namen: Lea, Paul" },
+      { min: 2, max: 4, names: true, start: true, label: "auch der Satzanfang" },
+      { min: 1, max: 2, tricky: true, label: "Achtung: das Schwimmen, die Freude" },
+      { min: 2, max: 4, names: true, start: true, tricky: true, label: "alles gemischt" },
+    ],
+    // Words with -el, -en, -er at the end ("Ich höre nur Regn"): the ending in
+    // the gap, or the right spelling among Vogel, Vogl, Vogle.
+    ending: [
+      { ask: "ending", kinds: ["noun"], picture: true, choices: 3, label: "Nomen mit Bild: Vog? – el, en oder er?" },
+      { ask: "ending", kinds: ["noun"], picture: false, choices: 3, label: "Nomen ohne Bild" },
+      { ask: "word", kinds: ["noun"], picture: true, choices: 3, label: "richtig geschrieben? Vogel, Vogl, Vogle" },
+      { ask: "ending", kinds: ["noun", "other"], picture: false, choices: 3, label: "auch andere Wörter: lesen, dunkel, hinter" },
+      { ask: "word", kinds: ["noun", "other"], picture: false, choices: 3, label: "richtig geschrieben, ohne Bild" },
+      { ask: "both", kinds: ["noun", "other", "long"], picture: false, choices: 3, label: "lange Wörter, alles gemischt" },
     ],
     // Word types: noun, verb, adjective, later pronoun and article, in sentences.
     // Articles: der, die, das (also in the plural), ein or eine, and the groups
@@ -2069,6 +2104,51 @@
       ["", "Wir kaufen [das] große Eis."],
     ],
   };
+  /*
+   * Words ending in -el, -en, -er, split into syllables (workbook page
+   * "Wörter mit -el, -en, -er am Ende"): [icon or "", "Vo-gel", kind]. Every
+   * syllable has two letters or more, so Momo can clap the word with the
+   * voice. Kinds: noun, other (verbs, adjectives, small words), long.
+   */
+  const ENDING_WORDS = [
+    ["🐦", "Vo-gel"], ["🍎", "Ap-fel"], ["🚦", "Am-pel"], ["🍴", "Ga-bel"], ["🪡", "Na-del"],
+    ["🐚", "Mu-schel"], ["🧅", "Zwie-bel"], ["🥄", "Löf-fel"], ["🔑", "Schlüs-sel"], ["🪞", "Spie-gel"],
+    ["🥨", "Bre-zel"], ["🎲", "Wür-fel"], ["🖌️", "Pin-sel"], ["🧥", "Man-tel"], ["🔮", "Ku-gel"],
+    ["", "Ta-fel"], ["", "Ne-bel"], ["", "Him-mel"], ["", "In-sel"], ["", "Flü-gel"],
+    ["", "Schau-kel"], ["", "Wur-zel"], ["", "On-kel"], ["", "De-ckel"],
+    ["🌧️", "Re-gen"], ["🍰", "Ku-chen"], ["🧹", "Be-sen"], ["🚃", "Wa-gen"], ["🎒", "Ran-zen"],
+    ["🦴", "Kno-chen"], ["🪝", "Ha-ken"], ["🛷", "Schlit-ten"], ["⛲", "Brun-nen"], ["🧵", "Fa-den"],
+    ["", "Bo-den"], ["", "Gar-ten"], ["", "Kis-sen"], ["", "Ha-fen"], ["", "Ra-sen"],
+    ["", "La-den"], ["", "Ma-gen"], ["", "Rü-cken"],
+    ["🐞", "Kä-fer"], ["🍽️", "Tel-ler"], ["🪟", "Fens-ter"], ["🔨", "Ham-mer"], ["🧳", "Kof-fer"],
+    ["🪣", "Ei-mer"], ["🧈", "But-ter"], ["💧", "Was-ser"], ["🔪", "Mes-ser"], ["🐯", "Ti-ger"],
+    ["⏰", "We-cker"], ["🪜", "Lei-ter"], ["🪶", "Fe-der"], ["🩹", "Pflas-ter"], ["🤒", "Fie-ber"],
+    ["", "Bru-der"], ["", "Fei-er"], ["", "Kör-per"], ["", "Zu-cker"], ["", "Som-mer"],
+    ["", "Win-ter"], ["", "Bau-er"],
+    ["", "le-sen", "other"], ["", "sa-gen", "other"], ["", "ko-chen", "other"], ["", "lau-fen", "other"],
+    ["", "ma-len", "other"], ["", "sin-gen", "other"], ["", "dun-kel", "other"], ["", "sau-ber", "other"],
+    ["", "mun-ter", "other"], ["", "lei-der", "other"], ["", "wie-der", "other"], ["", "hin-ter", "other"],
+    ["", "un-ten", "other"], ["", "un-ter", "other"], ["", "mor-gen", "other"], ["", "im-mer", "other"],
+    ["", "sie-ben", "other"], ["", "hin-ten", "other"],
+    ["", "Re-gen-bo-gen", "long"], ["", "Kar-tof-fel", "long"], ["", "Zau-be-rer", "long"],
+    ["", "Sonn-tag-mor-gen", "long"], ["", "Ta-schen-mes-ser", "long"], ["", "Kin-der-gar-ten", "long"],
+  ]
+    .map(([icon, split, kind = "noun"]) => {
+      const syllables = split.split("-");
+      const word = syllables.join("");
+      return { icon, word, syllables, kind, end: word.slice(-2), stem: word.slice(0, -2) };
+    });
+  const ENDING_TIPS = {
+    // Example words for the three endings; the endings themselves are not spoken.
+    ending: {
+      text: "Sprich das Wort langsam in Silben und hör auf das Ende: wie bei Vogel, Regen oder Käfer?",
+      speech: "Sprich das Wort langsam in Silben und hör genau auf das Ende. Klingt es wie bei Vogel, wie bei Regen oder wie bei Käfer?",
+    },
+    word: {
+      text: "Jede Silbe braucht einen Selbstlaut: Re-gen. Sprich das Wort langsam in Silben.",
+      speech: "Jede Silbe braucht einen Selbstlaut. Sprich das Wort langsam in Silben und klatsche dazu.",
+    },
+  };
   // The other spelling for the gap, by rule.
   const SPELL_TWINS = {
     ie: "i", i: "ie", ck: "k", k: "ck", tz: "z", z: "tz", ä: "e", e: "ä", äu: "eu", eu: "äu",
@@ -2251,6 +2331,111 @@
     "[Die|R] [Freude|Ng] [ist|V] [groß|A].",
     "[Ich|P] [habe|V] [große|A] [Angst|Ng] vor [Gewittern|N].",
     "Das [Malen|Nv] [macht|V] [mich|P] [froh|A].",
+  ];
+
+  /*
+   * ABC words (workbook pages "Das Abc üben", "Wörter mit -el, -en, -er"):
+   * [icon or "", noun]. Icons are unique; no umlauts or ß, so the order is
+   * plain ABC order. Words without an icon only appear on levels without
+   * pictures.
+   */
+  const ABC_WORDS = [
+    ["🐒", "Affe"], ["🍎", "Apfel"], ["🐜", "Ameise"], ["🚗", "Auto"], ["🍍", "Ananas"], ["💪", "Arm"],
+    ["⚓", "Anker"], ["🚦", "Ampel"],
+    ["⚽", "Ball"], ["🍌", "Banane"], ["🌳", "Baum"], ["🐝", "Biene"], ["🍞", "Brot"], ["📖", "Buch"],
+    ["🚌", "Bus"], ["🌸", "Blume"], ["🧹", "Besen"], ["🛏️", "Bett"], ["🍐", "Birne"], ["⛵", "Boot"],
+    ["🥦", "Brokkoli"], ["", "Bauer"], ["", "Boden"], ["", "Bruder"],
+    ["🦕", "Dino"], ["🐉", "Drache"], ["🥫", "Dose"], ["🐬", "Delfin"],
+    ["🦆", "Ente"], ["🫏", "Esel"], ["🐘", "Elefant"], ["🍦", "Eis"], ["🦉", "Eule"], ["🍓", "Erdbeere"],
+    ["🪣", "Eimer"],
+    ["🐟", "Fisch"], ["🦊", "Fuchs"], ["🐸", "Frosch"], ["🪶", "Feder"], ["🚲", "Fahrrad"], ["🪟", "Fenster"],
+    ["✈️", "Flugzeug"], ["🚩", "Fahne"], ["", "Farbe"], ["", "Feier"],
+    ["🦒", "Giraffe"], ["🥒", "Gurke"], ["🍴", "Gabel"], ["🎁", "Geschenk"], ["🔔", "Glocke"], ["🎸", "Gitarre"],
+    ["👻", "Gespenst"], ["🦍", "Gorilla"], ["", "Garten"],
+    ["🐶", "Hund"], ["🏠", "Haus"], ["🐰", "Hase"], ["❤️", "Herz"], ["🎩", "Hut"], ["🐓", "Hahn"],
+    ["📒", "Heft"], ["🍯", "Honig"], ["🔨", "Hammer"], ["🚁", "Hubschrauber"], ["🦈", "Hai"], ["", "Himmel"],
+    ["", "Hemd"],
+    ["🦔", "Igel"], ["🏝️", "Insel"],
+    ["🧥", "Jacke"], ["🪀", "Jojo"],
+    ["🐱", "Katze"], ["🐄", "Kuh"], ["🕯️", "Kerze"], ["🥝", "Kiwi"], ["👑", "Krone"], ["🍰", "Kuchen"],
+    ["🧳", "Koffer"], ["🐪", "Kamel"], ["🍒", "Kirsche"], ["🥔", "Kartoffel"], ["🦀", "Krebs"], ["🐨", "Koala"],
+    ["🍪", "Keks"], ["", "Kind"], ["", "Kleid"],
+    ["💡", "Lampe"], ["🪜", "Leiter"], ["🔍", "Lupe"], ["🦙", "Lama"], ["🍭", "Lolli"], ["🚂", "Lok"],
+    ["🐭", "Maus"], ["🌙", "Mond"], ["🥛", "Milch"], ["🍉", "Melone"], ["🐚", "Muschel"], ["🌽", "Mais"],
+    ["🧲", "Magnet"], ["🔪", "Messer"], ["🎭", "Maske"], ["🎤", "Mikrofon"],
+    ["👃", "Nase"], ["🪺", "Nest"], ["🥜", "Nuss"], ["🪡", "Nadel"], ["🍜", "Nudel"], ["", "Nebel"],
+    ["👵", "Oma"], ["👴", "Opa"], ["🍊", "Orange"], ["👂", "Ohr"], ["🦦", "Otter"], ["🐙", "Oktopus"],
+    ["🐴", "Pferd"], ["🍄", "Pilz"], ["🐧", "Pinguin"], ["🪆", "Puppe"], ["📦", "Paket"], ["🐼", "Panda"],
+    ["🦜", "Papagei"], ["🍕", "Pizza"], ["🌴", "Palme"],
+    ["🚀", "Rakete"], ["🌹", "Rose"], ["🌧️", "Regen"], ["💍", "Ring"], ["🦭", "Robbe"], ["🐛", "Raupe"],
+    ["🌈", "Regenbogen"], ["🤖", "Roboter"], ["🎒", "Ranzen"], ["", "Regal"],
+    ["☀️", "Sonne"], ["🐑", "Schaf"], ["🏫", "Schule"], ["⭐", "Stern"], ["🧦", "Socke"], ["✂️", "Schere"],
+    ["🥗", "Salat"], ["🛋️", "Sofa"], ["🐌", "Schnecke"], ["🐷", "Schwein"], ["🧼", "Seife"], ["🕷️", "Spinne"],
+    ["🍲", "Suppe"], ["🪑", "Stuhl"], ["🛷", "Schlitten"], ["", "Schaukel"],
+    ["🐯", "Tiger"], ["🍅", "Tomate"], ["🍽️", "Teller"], ["👜", "Tasche"], ["🌷", "Tulpe"], ["🥁", "Trommel"],
+    ["🕊️", "Taube"], ["☕", "Tasse"], ["🍵", "Tee"], ["🚜", "Traktor"], ["", "Tunnel"], ["", "Tafel"],
+    ["", "Tisch"],
+    ["⌚", "Uhr"], ["🛸", "Ufo"],
+    ["🐦", "Vogel"], ["🌋", "Vulkan"], ["🏺", "Vase"],
+    ["🐳", "Wal"], ["☁️", "Wolke"], ["🪱", "Wurm"], ["🐺", "Wolf"], ["💧", "Wasser"], ["🌭", "Wurst"],
+    ["🧇", "Waffel"], ["🌊", "Welle"], ["🍇", "Weintraube"], ["", "Wagen"],
+    ["🦓", "Zebra"], ["🚆", "Zug"], ["🦷", "Zahn"], ["🍋", "Zitrone"], ["⛺", "Zelt"], ["🧅", "Zwiebel"],
+    ["🐐", "Ziege"], ["🎪", "Zirkus"],
+  ].map(([icon, word]) => ({ icon, word }));
+
+  /*
+   * Capital letters (workbook pages "Menschen, Tiere, Pflanzen und Dinge",
+   * "Menschen haben Namen"): a capital after the first word marks a noun.
+   * Tags: [Lea|E] a name, [Schwimmen|Nv] a verb used as a noun, [Freude|Ng]
+   * a feeling or thought. The child sees the sentence in lower case.
+   */
+  const CAPITAL_SENTENCES = [
+    "Der Hund bellt laut.",
+    "Die Katze schläft.",
+    "Die Blätter werden bunt.",
+    "Sie sammeln Kastanien.",
+    "Daraus basteln sie lustige Tiere.",
+    "Heute feiern wir ein Fest.",
+    "Alle backen sich ein Stockbrot.",
+    "Der Kürbis ist groß und rund.",
+    "Drachen fliegen hoch im Wind.",
+    "Heute besucht uns Oma.",
+    "Mama kocht eine Suppe.",
+    "Im Herbst werden die Tage immer kürzer.",
+    "Der Wind bläst kräftig über die Felder.",
+    "Wir laufen mit dem Drachen über die Wiese.",
+    "Mein Bruder hat einen Ball.",
+    "Viele Kinder mögen den Herbst.",
+    "Auf dem Tisch liegt ein Apfel.",
+    "Im Schulhof brennt ein Lagerfeuer.",
+    "Der Igel sucht Futter.",
+    "Am Morgen liegt Nebel auf der Wiese.",
+    "Der Regen tropft auf das Dach.",
+    "Die Lehrerin liest eine Geschichte vor.",
+    "Im Wald wachsen viele Pilze.",
+    "Ein Eichhörnchen versteckt Nüsse.",
+    "Die Vögel fliegen in den Süden.",
+    "Papa schenkt mir einen Ballon.",
+    "[Karl|E] und [Levin|E] sammeln Äpfel im Garten.",
+    "[Lea|E] räumt ihr Zimmer auf.",
+    "[Paul|E] singt ein Lied.",
+    "[Momo|E] frisst gern Möhren.",
+    "Heute spielt [Ella|E] mit [Noah|E].",
+    "Papa schenkt [Milla|E] einen Ballon.",
+    "Unsere Tante wohnt in [Berlin|E].",
+    "Mein Freund [Malik|E] hat heute Geburtstag.",
+    "[Rosalie|E] malt ein Bild für ihre Oma.",
+    "Das [Schwimmen|Nv] macht großen [Spaß|Ng].",
+    "Beim [Lesen|Nv] bin ich leise.",
+    "Zum [Spielen|Nv] gehen wir nach draußen.",
+    "[Momo|E] liebt das [Hüpfen|Nv].",
+    "Die [Freude|Ng] ist groß.",
+    "Ich habe [Angst|Ng] vor Gewittern.",
+    "Beim [Essen|Nv] reden wir über den Tag.",
+    "Das [Malen|Nv] macht mich froh.",
+    "Nach dem [Turnen|Nv] habe ich großen [Hunger|Ng].",
+    "Wir haben viel [Glück|Ng] gehabt.",
+    "Zum [Basteln|Nv] brauchen wir Kastanien.",
   ];
 
   /*
@@ -3520,6 +3705,207 @@
       cue: `Wort: „${item.word}“`,
     };
   }
+  /*
+   * el, en oder er? The ending is hard to hear ("Ich höre nur Regn"), so the
+   * child picks it, or the right spelling among the word without the e
+   * (Vogl) and with the letters swapped (Vogle). Choices are never spoken.
+   */
+  function generateEnding(config, previous, random) {
+    const ask = config.ask === "both" ? pick(["ending", "word"], random) : config.ask;
+    const items = ENDING_WORDS.filter(
+      (x) => config.kinds.includes(x.kind) && (!config.picture || x.icon) && x.word !== previous?.word,
+    );
+    const item = pick(items, random);
+    const choices =
+      ask === "ending"
+        ? shuffle(["el", "en", "er"], random)
+        : shuffle([item.word, item.stem + item.end[1], item.stem + item.end[1] + item.end[0]], random);
+    const answer = ask === "ending" ? item.end : item.word;
+    const shown = item.syllables.join("-");
+    return {
+      ask,
+      word: item.word,
+      icon: item.icon,
+      picture: Boolean(config.picture && item.icon),
+      stem: item.stem,
+      syllables: item.syllables,
+      key: item.word,
+      answer,
+      choices,
+      speech: item.word,
+      tip: ask === "ending" ? ENDING_TIPS.ending : ENDING_TIPS.word,
+      explain: {
+        text: `${shown}: Am Ende steht ${item.end}. Jede Silbe braucht einen Selbstlaut, auch wenn man ihn kaum hört.`,
+        speech: `${item.word}. Jede Silbe braucht einen Selbstlaut, auch wenn man ihn kaum hört.`,
+      },
+      cue: `Wort: „${item.word}“`,
+    };
+  }
+
+  /* ---------- German: ABC words, capital letters ---------- */
+  // Index of the first letter where two words differ (or the shorter length).
+  function firstDifference(a, b) {
+    const x = a.toLowerCase();
+    const y = b.toLowerCase();
+    let i = 0;
+    while (i < x.length && i < y.length && x[i] === y[i]) i++;
+    return i;
+  }
+  const abcCompare = (a, b) => (a.toLowerCase() < b.toLowerCase() ? -1 : a.toLowerCase() > b.toLowerCase() ? 1 : 0);
+  // Words that share their first `prefix` letters and differ in the next one.
+  function abcGroups(pool, prefix, size) {
+    const groups = {};
+    for (const item of pool) {
+      const low = item.word.toLowerCase();
+      if (low.length <= prefix) continue;
+      const start = low.slice(0, prefix);
+      ((groups[start] ??= {})[low[prefix]] ??= []).push(item);
+    }
+    return Object.values(groups).filter((group) => Object.keys(group).length >= size);
+  }
+  function abcGroupPick(pool, prefix, size, random) {
+    const group = pick(abcGroups(pool, prefix, size), random);
+    return shuffle(Object.keys(group), random)
+      .slice(0, size)
+      .map((next) => pick(group[next], random));
+  }
+  /*
+   * Word cards to tap in ABC order. Plain levels: different first letters.
+   * "prefix": all words share their first letters, the next one decides.
+   * "pair": two words share the first (prefix) letters, the others differ.
+   */
+  function generateAbcWords(config, previous, random) {
+    const pool = ABC_WORDS.filter((x) => !config.picture || x.icon);
+    let words;
+    if (config.prefix && !config.pair) words = abcGroupPick(pool, config.prefix, config.count, random);
+    else {
+      words = config.pair ? abcGroupPick(pool, config.prefix || 1, 2, random) : [];
+      const used = new Set(words.map((x) => x.word[0]));
+      for (const item of shuffle(pool, random)) {
+        if (words.length >= config.count) break;
+        if (used.has(item.word[0])) continue;
+        used.add(item.word[0]);
+        words.push(item);
+      }
+    }
+    const order = words.map((x) => x.word).sort(abcCompare);
+    // The letter that decides each word's place is marked in the help.
+    const marks = Object.fromEntries(
+      order.map((word, i) => [
+        word,
+        Math.max(
+          i > 0 ? firstDifference(order[i - 1], word) : 0,
+          i < order.length - 1 ? firstDifference(word, order[i + 1]) : 0,
+        ),
+      ]),
+    );
+    let cards = shuffle(order, random);
+    if (cards.join() === order.join()) cards = [...cards.slice(1), cards[0]];
+    // The neighbours with the longest common start explain the rule.
+    const shared = order.slice(1).map((word, i) => ({ a: order[i], b: word, n: firstDifference(order[i], word) }));
+    const closest = shared.sort((x, y) => y.n - x.n)[0];
+    const counts = ["erste", "zweite", "dritte", "vierte"];
+    const explain =
+      closest.n > 0
+        ? (() => {
+            const text = `${closest.a} kommt vor ${closest.b}: ${closest.n === 1 ? "Der erste Buchstabe ist gleich" : `Die ersten ${numberWord(closest.n)} Buchstaben sind gleich`}, darum zählt der ${counts[closest.n]}.`;
+            return { text, speech: text };
+          })()
+        : null;
+    return {
+      order,
+      cards,
+      icons: Object.fromEntries(words.map((x) => [x.word, x.icon])),
+      picture: Boolean(config.picture),
+      marks,
+      shared: closest.n,
+      help: helpSegment(order.map((word) => (word[marks[word]] || word.at(-1)).toUpperCase())),
+      answer: order.join(" "),
+      key: order.join(" "),
+      speech: null,
+      ...(explain ? { explain } : {}),
+      cue: `Wörter: ${cards.join(", ")}`,
+    };
+  }
+  // "Der [Hund|N] bellt." → tokens with the word, punctuation and why it is
+  // written with a capital: S start, N noun, E name, Nv verb as noun, Ng feeling.
+  function parseCapital(sentence) {
+    return sentence.split(" ").map((token, i) => {
+      const tagged = token.match(/^\[([^|\]]+)\|(\w+)\](.*)$/);
+      const plain = tagged ? null : token.match(/^([\p{L}-]+)(.*)$/u);
+      const word = tagged ? tagged[1] : plain[1];
+      const punct = tagged ? tagged[3] : plain[2];
+      const capital = word[0] !== word[0].toLowerCase();
+      const type = tagged ? tagged[2] : capital ? "N" : null;
+      return { word, punct, type, kind: i === 0 ? "S" : type };
+    });
+  }
+  const listWords = (words) => (words.length > 1 ? `${words.slice(0, -1).join(", ")} und ${words.at(-1)}` : words[0]);
+  const CAPITAL_RULES = {
+    S: "Am Satzanfang schreibt man groß.",
+    N: "Nomen schreibt man groß.",
+    E: "Namen schreibt man groß.",
+    Nv: "Mit einem Begleiter wie das, dem, beim oder zum davor wird ein Verb zum Nomen.",
+    Ng: "Auch Gefühle und Gedanken sind Nomen.",
+  };
+  // One sentence per reason, in the order the words appear.
+  function capitalExplain(targets) {
+    const kinds = [...new Set(targets.map((x) => x.kind))];
+    const text = kinds
+      .map((kind) => `${listWords(targets.filter((x) => x.kind === kind).map((x) => x.word))}: ${CAPITAL_RULES[kind]}`)
+      .join(" ");
+    return { text, speech: text };
+  }
+  /*
+   * Groß oder klein? The sentence is shown in lower case; the child taps the
+   * words written with a capital. Without "start" the first word is given.
+   */
+  function generateCapital(config, previous, random) {
+    const items = CAPITAL_SENTENCES.map((sentence) => {
+      const tokens = parseCapital(sentence);
+      const targets = tokens.filter((x, i) => x.kind && (i > 0 || config.start));
+      return { sentence, tokens, targets };
+    }).filter(({ tokens, targets }) => {
+      const later = tokens.slice(1);
+      if (!config.names && later.some((x) => x.type === "E")) return false;
+      if (!config.tricky && later.some((x) => x.type === "Nv" || x.type === "Ng")) return false;
+      return targets.length >= config.min && targets.length <= config.max;
+    });
+    // Every second sentence shows what the level is about: a name, or a verb
+    // used as a noun or a feeling.
+    const focus = [
+      ...(config.names ? [["E"]] : []),
+      ...(config.tricky ? [["Nv", "Ng"]] : []),
+    ];
+    const wanted = focus.length && random() < 0.5 ? pick(focus, random) : null;
+    const pool = items.filter(
+      (x) => (!wanted || x.targets.some((t) => wanted.includes(t.type))) && x.sentence !== previous?.key,
+    );
+    const item = pick(pool.length ? pool : items, random);
+    const tokens = item.tokens.map((x, i) => {
+      const tappable = i > 0 || Boolean(config.start);
+      const target = Boolean(x.kind) && tappable;
+      return { ...x, tappable, target, shown: tappable ? x.word.toLowerCase() : x.word };
+    });
+    const answers = tokens.flatMap((x, i) => (x.target ? [String(i)] : []));
+    const plain = item.tokens.map((x) => x.word + x.punct).join(" ");
+    const shown = tokens.map((x) => x.shown + x.punct).join(" ");
+    return {
+      tokens,
+      answers,
+      // Every word that can be tapped (the first one only with "start").
+      taps: tokens.flatMap((x, i) => (x.tappable ? [String(i)] : [])),
+      answer: answers.join(" "),
+      key: item.sentence,
+      sentenceStart: Boolean(config.start),
+      names: Boolean(config.names),
+      tricky: Boolean(config.tricky),
+      speech: plain,
+      explain: capitalExplain(tokens.filter((x) => x.target)),
+      cue: `Satz: „${shown}“`,
+    };
+  }
+
   function generateTense(config, previous, random) {
     const kind = pick(config.ask, random);
     const verbs = TENSE_VERBS.filter(
@@ -4763,6 +5149,9 @@
     if (mode === "packets") return generatePackets(config, random);
     if (mode === "dots") return generateDots(config, previous, random);
     if (mode === "spell") return generateSpell(config, previous, random);
+    if (mode === "abcwords") return generateAbcWords(config, previous, random);
+    if (mode === "capital") return generateCapital(config, previous, random);
+    if (mode === "ending") return generateEnding(config, previous, random);
     if (mode === "wordtype") return generateWordtype(config, previous, random);
     if (mode === "article") return generateArticle(config, previous, random);
     if (mode === "plural") return generatePlural(config, previous, random);
@@ -6395,6 +6784,9 @@
         rate: 0.8,
         speech: true,
         autoSpeak: true,
+        // Only the essentials: the instruction when it is new or after a
+        // mistake, a short praise, no announcements.
+        brief: false,
         lowercase: false,
       },
       stats: defaultStats(),
@@ -6490,7 +6882,7 @@
           state.settings[key] = raw.settings[key].slice(0, 500);
       if ([0.65, 0.8, 0.95].includes(raw.settings.rate))
         state.settings.rate = raw.settings.rate;
-      for (const key of ["speech", "autoSpeak", "lowercase"])
+      for (const key of ["speech", "autoSpeak", "brief", "lowercase"])
         if (typeof raw.settings[key] === "boolean")
           state.settings[key] = raw.settings[key];
     }
@@ -7423,6 +7815,9 @@
     NOUN_GROUPS,
     WORDTYPE_WORDS,
     WORDTYPE_SENTENCES,
+    ABC_WORDS,
+    CAPITAL_SENTENCES,
+    ENDING_WORDS,
     TENSE_VERBS,
     UNIT_PAIRS,
     categoryOf,
