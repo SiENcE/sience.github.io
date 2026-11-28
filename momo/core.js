@@ -391,6 +391,8 @@
     GRADES.filter((grade) => ACTIVITIES.some((x) => grade.id in x.grades));
   // Categories of a subject with only the open games; empty ones dropped.
   // Without a state only the games of the grade count (grade cards).
+  // Games added together with the "Neu" mark: new for every older save.
+  const MARKED_NEW = ["abcwords", "capital", "ending"];
   function categoriesFor(subject, grade, state = null) {
     return CATEGORIES.filter((x) => x.subject === subject)
       .map((x) => ({ ...x, games: x.games.filter((id) => isOpen(id, grade, state)) }))
@@ -413,6 +415,8 @@
   };
   const EN_ALL = Object.keys(EN_TOPICS);
   // Every game gets gradually harder. Each first-try success climbs one step.
+  // Merkwort rules, with the plain words (written as they sound) as contrast.
+  const MERK_ALL = ["qu", "vf", "vw", "x", "c", "cz", "yi", "yu", "yj", "plainf", "plainw", "plaink", "plaini"];
   const LEVELS = {
     // Bundling: ten of a place make one of the next (index into PLACES).
     tenfold: [
@@ -589,11 +593,13 @@
       { rules: ["x"], label: "x klingt wie ks: Taxi, Hexe" },
       { rules: ["c"], label: "C klingt wie K: Clown, Cola" },
       { rules: ["yi"], label: "y am Ende: Baby, Pony" },
-      { rules: ["vf", "vw"], label: "V wie F oder W: Vogel, Vase" },
-      { rules: ["c", "cz", "yi", "yu", "yj"], label: "C und Y gemischt" },
-      { rules: ["qu", "vf", "vw", "x", "c", "cz", "yi", "yu", "yj"], label: "alle Merkwörter" },
+      // From here on words that are written as they sound are mixed in
+      // (Fisch, Katze, Kiwi), so the special letter is not always right.
+      { rules: ["vf", "vw", "plainf", "plainw"], label: "V wie F oder W: Vogel, Vase – oder Fisch, Wolke" },
+      { rules: ["c", "cz", "yi", "yu", "yj", "plaink", "plaini"], label: "C und Y gemischt – oder Katze, Kiwi" },
+      { rules: MERK_ALL, label: "alle Merkwörter" },
       {
-        rules: ["qu", "vf", "vw", "x", "c", "cz", "yi", "yu", "yj"],
+        rules: MERK_ALL,
         picture: false,
         label: "alle Merkwörter, ohne Bild",
       },
@@ -684,7 +690,7 @@
     ],
     // A balloon on a number line: which number is it?
     line: [
-      { span: 20, labels: 10, at: "any", choices: 3, label: "0 bis 20" },
+      { span: 20, labels: 10, at: "any", from: 0, choices: 3, label: "0 bis 20" },
       { span: 100, labels: 50, at: "tens", choices: 3, label: "0 bis 100, volle Zehner" },
       { span: 100, labels: 10, at: "fives", choices: 3, label: "0 bis 100, Fünfer" },
       { span: 20, labels: 10, at: "any", choices: 3, label: "Ausschnitt, 20 Zahlen" },
@@ -1017,12 +1023,12 @@
     // Final d/t, g/k, b/p: lengthen the word and the ending can be heard.
     extend: [
       { ends: ["d", "t"], kinds: ["noun"], choices: 2, label: "d oder t: Hund, Brot" },
-      { ends: ["g", "k", "b"], kinds: ["noun"], choices: 2, label: "g oder k, b oder p" },
-      { ends: ["d", "t", "g", "k", "b"], kinds: ["noun"], choices: 2, label: "alle gemischt" },
-      { ends: ["d", "t", "g", "k", "b"], kinds: ["noun"], picture: false, choices: 2, label: "ohne Bild" },
-      { ends: ["d", "t", "g", "k", "b"], kinds: ["adjective"], choices: 2, label: "Eigenschaftswörter: gelb, rund" },
+      { ends: ["g", "k", "b", "p"], kinds: ["noun"], choices: 2, label: "g oder k, b oder p" },
+      { ends: ["d", "t", "g", "k", "b", "p"], kinds: ["noun"], choices: 2, label: "alle gemischt" },
+      { ends: ["d", "t", "g", "k", "b", "p"], kinds: ["noun"], picture: false, choices: 2, label: "ohne Bild" },
+      { ends: ["d", "t", "g", "k", "b", "p"], kinds: ["adjective"], choices: 2, label: "Eigenschaftswörter: gelb, rund" },
       {
-        ends: ["d", "t", "g", "k", "b"],
+        ends: ["d", "t", "g", "k", "b", "p"],
         kinds: ["noun", "adjective"],
         picture: false,
         choices: 2,
@@ -1387,7 +1393,47 @@
       speech: "Hier klingt das Ypsilon wie Jott.",
     },
   };
+  // Not a Merkwort: written as it sounds. These keep the child listening.
+  Object.assign(MERK_RULES, {
+    plainf: {
+      group: "v",
+      plain: true,
+      text: "Kein Merkwort: Man hört „f“ und schreibt auch F – wie bei Fisch und Feder.",
+      speech: "Das ist kein Merkwort. Man schreibt es so, wie man es hört: mit Eff.",
+    },
+    plainw: {
+      group: "v",
+      plain: true,
+      text: "Kein Merkwort: Man hört „w“ und schreibt auch W – wie bei Wolke und Wal.",
+      speech: "Das ist kein Merkwort. Man schreibt es so, wie man es hört: mit We.",
+    },
+    plaink: {
+      group: "c",
+      plain: true,
+      text: "Kein Merkwort: Man hört „k“ und schreibt auch K – wie bei Katze und Kino.",
+      speech: "Das ist kein Merkwort. Man schreibt es so, wie man es hört: mit Ka.",
+    },
+    plaini: {
+      group: "y",
+      plain: true,
+      text: "Kein Merkwort: Am Ende hört man „i“ und schreibt auch i – wie bei Kiwi und Omi.",
+      speech: "Das ist kein Merkwort. Man schreibt es so, wie man es hört.",
+    },
+  });
   const MERK_WORDS = [
+    { spelled: "[F]isch", icon: "🐟", rule: "plainf", choices: ["F", "V", "W"] },
+    { spelled: "[F]eder", icon: "🪶", rule: "plainf", choices: ["F", "V", "W"] },
+    { spelled: "[F]euer", icon: "🔥", rule: "plainf", choices: ["F", "V", "W"] },
+    { spelled: "[W]olke", icon: "☁️", rule: "plainw", choices: ["W", "V", "F"] },
+    { spelled: "[W]al", icon: "🐳", rule: "plainw", choices: ["W", "V", "F"] },
+    { spelled: "[W]urm", icon: "🪱", rule: "plainw", choices: ["W", "V", "F"] },
+    { spelled: "[K]atze", icon: "🐱", rule: "plaink", choices: ["K", "C", "G"] },
+    { spelled: "[K]ino", icon: "🎬", rule: "plaink", choices: ["K", "C", "G"] },
+    { spelled: "[K]eks", icon: "🍪", rule: "plaink", choices: ["K", "C", "G"] },
+    { spelled: "[K]amel", icon: "🐪", rule: "plaink", choices: ["K", "C", "G"] },
+    { spelled: "Kiw[i]", icon: "🥝", rule: "plaini", choices: ["i", "y", "ie"] },
+    { spelled: "Om[i]", icon: "👵", rule: "plaini", choices: ["i", "y", "ie"] },
+    { spelled: "Bikin[i]", icon: "👙", rule: "plaini", choices: ["i", "y", "ie"] },
     { spelled: "[Qu]adrat", icon: "🟥", rule: "qu", choices: ["Qu", "K", "Kw"] },
     { spelled: "[Qu]atsch", icon: "🤪", rule: "qu", choices: ["Qu", "K", "Kw"] },
     { spelled: "[qu]aken", icon: "🐸", rule: "qu", choices: ["qu", "k", "kw"] },
@@ -1453,6 +1499,13 @@
   const ECHO_CLUSTERS = ["bl", "br", "fl", "fr", "kl", "kr", "pl", "pr", "tr", "gr"];
   const ECHO_VOWELS = "aeiou";
   const ECHO_REAL_WORDS = new Set([
+    ...(
+      "dame name rabe foto kilo puma mode tofu lisa timo nase rose limo mofa bude dose tube note pate rate rute " +
+      "bote lupe nabe made robe sole mole mine papa mama popo tuba soda lila rosa dino tina lena mona nina sara " +
+      "dora toni tara kuba kuli bali peru lira rune pole pose mate tote melone banane kanone limone rakete " +
+      "panama kimono domino kasino marine rosine parade pomade krone blume bluse klima krise probe blase brise " +
+      "klebe krake krume plane prosa trabi frida flora klara greta prima grube brote"
+    ).split(" "),
     "sofa",
     "kino",
     "lama",
@@ -1609,7 +1662,9 @@
       const rest = n % 1000;
       // 101000: "hunderteintausend", not "hunderteinstausend".
       const head = thousands === 1 ? "" : numberWord(thousands).replace(/eins$/, "ein");
-      return `${head}tausend${rest ? numberWord(rest) : ""}`;
+      // 1100: "tausendeinhundert", not "tausendhundert".
+      const tail = rest >= 100 && rest < 200 ? `ein${numberWord(rest)}` : rest ? numberWord(rest) : "";
+      return `${head}tausend${tail}`;
     }
     if (n > 100) {
       const hundreds = Math.floor(n / 100);
@@ -2028,13 +2083,14 @@
     ["⛵", "Boot", "Boote", "noun"], ["📦", "Paket", "Pakete", "noun"], ["🥗", "Salat", "Salate", "noun"],
     ["🐘", "Elefant", "Elefanten", "noun"],
     ["⛰️", "Berg", "Berge", "noun"], ["🚆", "Zug", "Züge", "noun"], ["✈️", "Flugzeug", "Flugzeuge", "noun"],
-    ["🏰", "Burg", "Burgen", "noun"], ["🤴", "König", "Könige", "noun"], ["🛤️", "Weg", "Wege", "noun"],
+    ["🏰", "Burg", "Burgen", "noun"], ["🛤️", "Weg", "Wege", "noun"],
     ["🎁", "Geschenk", "Geschenke", "noun"], ["🥤", "Getränk", "Getränke", "noun"],
     ["🧺", "Korb", "Körbe", "noun"], ["🦹", "Dieb", "Diebe", "noun"], ["🪄", "Zauberstab", "Zauberstäbe", "noun"],
+    ["🔭", "Teleskop", "Teleskope", "noun"], ["🔬", "Mikroskop", "Mikroskope", "noun"],
     ["🟡", "gelb", "gelbe", "adjective"], ["🔵", "rund", "runde", "adjective"], ["🐗", "wild", "wilde", "adjective"],
     ["🧊", "kalt", "kalte", "adjective"], ["📢", "laut", "laute", "adjective"], ["🎨", "bunt", "bunte", "adjective"],
     ["💖", "lieb", "liebe", "adjective"], ["🦉", "klug", "kluge", "adjective"], ["💪", "stark", "starke", "adjective"],
-    ["🤒", "krank", "kranke", "adjective"],
+    ["🤒", "krank", "kranke", "adjective"], ["🦛", "plump", "plumpe", "adjective"],
   ];
   /*
    * Spelling detective: [icon, word with the [gap], related word]. The
@@ -2054,7 +2110,7 @@
     ],
     ie: [
       ["🐝", "B[ie]ne"], ["✉️", "Br[ie]f"], ["🪞", "Sp[ie]gel"], ["🐐", "Z[ie]ge"], ["🪰", "Fl[ie]ge"],
-      ["🎲", "Sp[ie]l"], ["🦹", "D[ie]b"], ["📄", "Pap[ie]r"], ["", "T[ie]r"], ["", "L[ie]d"],
+      ["🎲", "Sp[ie]l"], ["🦹", "D[ie]b"], ["📄", "Pap[ie]r"], ["", "T[ie]r"],
       ["", "v[ie]l"], ["", "W[ie]se"], ["", "R[ie]se"], ["", "Kn[ie]"],
       ["🧒", "K[i]nd"], ["🐟", "F[i]sch"], ["🖼️", "B[i]ld"], ["💡", "L[i]cht"], ["🥛", "M[i]lch"],
       ["💍", "R[i]ng"], ["🍒", "K[i]rsche"], ["🎪", "Z[i]rkus"], ["🍄", "P[i]lz"], ["✏️", "St[i]ft"],
@@ -2082,7 +2138,7 @@
       ["", "F[ä]hre", "fahren"], ["", "N[ä]chte", "Nacht"], ["", "G[ä]rten", "Garten"], ["", "B[ä]lle", "Ball"],
       ["", "F[e]der"], ["", "F[e]nster"], ["", "H[e]ft"], ["", "K[e]tte"], ["", "B[e]cher"], ["", "M[e]sser"],
       ["", "N[e]st"], ["", "W[e]lt"], ["", "F[e]ld"],
-      ["", "L[eu]te"], ["", "F[eu]er"], ["", "Fr[eu]nd"], ["", "h[eu]te"], ["", "B[eu]tel"], ["", "n[eu]n"],
+      ["", "t[eu]er"], ["", "F[eu]er"], ["", "Fr[eu]nd"], ["", "Kr[eu]z"], ["", "B[eu]tel"], ["", "n[eu]n"],
     ],
     ss: [
       ["🦶", "Fu[ß]"], ["", "Stra[ß]e"], ["", "Spa[ß]"], ["", "Gru[ß]"], ["", "Klo[ß]"], ["", "gro[ß]"],
@@ -2138,6 +2194,13 @@
       const word = syllables.join("");
       return { icon, word, syllables, kind, end: word.slice(-2), stem: word.slice(0, -2) };
     });
+  // Stems that make a word with two of the endings (unten – unter, Regen –
+  // Regel, Hafen – Hafer, Messer – messen). Without a picture the gap would
+  // have two right cards, so these words are only asked as whole words.
+  const ENDING_TWINS = new Set([
+    "Regen", "Hafen", "Rasen", "Laden", "Magen", "Leiter", "Messer", "Wecker", "Zucker", "Deckel", "Bauer",
+    "Brezel", "Gabel", "Nebel", "Würfel", "leider", "unten", "unter", "hinten", "hinter",
+  ]);
   const ENDING_TIPS = {
     // Example words for the three endings; the endings themselves are not spoken.
     ending: {
@@ -2243,9 +2306,13 @@
   };
   const indefinite = (article) => (article === "die" ? "eine" : "ein");
   const UMLAUT = { a: "ä", o: "ö", u: "ü", au: "äu", A: "Ä", O: "Ö", U: "Ü", Au: "Äu" };
-  // The last a, o, u or au of the stem as umlaut: Hand → Händ, Haus → Häus.
+  // The stressed a, o, u or au as umlaut: Hand → Händ, Haus → Häus, Katze →
+  // Kätze. Only a single vowel in the last syllable of the stem (before an
+  // ending -e, -el, -er, -en) can change: never Boot (Boöt) or Polizist.
   function withUmlaut(word) {
-    const match = /(Au|au|[aouAOU])(?!.*[aouAOUäöü])/.exec(word);
+    const ending = /(e|el|er|en)$/.exec(word);
+    const stem = ending ? word.slice(0, ending.index) : word;
+    const match = /(?<![aeiouäöüAEIOUÄÖÜ])(Au|au|[aouAOU])(?=[^aeiouäöüy]*$)/.exec(stem);
     return match ? word.slice(0, match.index) + UMLAUT[match[1]] + word.slice(match.index + match[1].length) : word;
   }
   // The plural gets an umlaut the singular does not have (Hand – Hände).
@@ -2272,7 +2339,7 @@
   function singularSlips(noun) {
     const s = noun.word;
     const p = noun.plural;
-    return [p.slice(0, -1), newUmlaut(noun) ? withoutUmlaut(p) : null, p, withUmlaut(s), s + "e", s + "s", s + "en"].filter(
+    return [p.slice(0, -1), newUmlaut(noun) ? withoutUmlaut(p) : null, p, withUmlaut(s), s.endsWith("e") ? null : s + "e", s + "s", s + "en"].filter(
       (x, i, all) => x && x !== s && x.length > 1 && all.indexOf(x) === i,
     );
   }
@@ -2286,14 +2353,14 @@
     ["🚆", "Zug", "N", "der Zug"], ["🍰", "Kuchen", "N", "der Kuchen"], ["🏫", "Schule", "N", "die Schule"],
     ["🐴", "Pferd", "N", "das Pferd"], ["🛏️", "Bett", "N", "das Bett"],
     ["🏃", "laufen", "V", "ich laufe"], ["🏊", "schwimmen", "V", "ich schwimme"], ["😴", "schlafen", "V", "ich schlafe"],
-    ["🍽️", "essen", "V", "ich esse"], ["🥤", "trinken", "V", "ich trinke"], ["🎤", "singen", "V", "ich singe"],
+    ["🥤", "trinken", "V", "ich trinke"], ["🎤", "singen", "V", "ich singe"],
     ["🎨", "malen", "V", "ich male"], ["💃", "tanzen", "V", "ich tanze"], ["😂", "lachen", "V", "ich lache"],
     ["😢", "weinen", "V", "ich weine"], ["🦘", "springen", "V", "ich springe"], ["🍳", "kochen", "V", "ich koche"],
     ["✍️", "schreiben", "V", "ich schreibe"], ["📚", "lesen", "V", "ich lese"], ["🧱", "bauen", "V", "ich baue"],
     ["👋", "winken", "V", "ich winke"], ["🧗", "klettern", "V", "ich klettere"],
     ["🦒", "groß", "A", "sehr groß"], ["🐜", "klein", "A", "sehr klein"], ["🔥", "heiß", "A", "sehr heiß"],
     ["🧊", "kalt", "A", "sehr kalt"], ["🐆", "schnell", "A", "sehr schnell"], ["🐌", "langsam", "A", "sehr langsam"],
-    ["📢", "laut", "A", "sehr laut"], ["🤫", "leise", "A", "sehr leise"], ["💧", "nass", "A", "sehr nass"],
+    ["🤫", "leise", "A", "sehr leise"], ["💧", "nass", "A", "sehr nass"],
     ["🍬", "süß", "A", "sehr süß"], ["🍋", "sauer", "A", "sehr sauer"], ["🥱", "müde", "A", "sehr müde"],
     ["🤡", "lustig", "A", "sehr lustig"], ["😞", "traurig", "A", "sehr traurig"], ["💡", "hell", "A", "sehr hell"],
     ["🌑", "dunkel", "A", "sehr dunkel"], ["🧸", "weich", "A", "sehr weich"], ["🪨", "hart", "A", "sehr hart"],
@@ -2416,6 +2483,46 @@
     "Ein Eichhörnchen versteckt Nüsse.",
     "Die Vögel fliegen in den Süden.",
     "Papa schenkt mir einen Ballon.",
+    "Die Sonne scheint hell.",
+    "Das Kind lacht.",
+    "Ein Vogel singt schön.",
+    "Der Zug fährt schnell.",
+    "Wir malen ein Bild.",
+    "Die Maus ist klein.",
+    "Heute fällt viel Schnee.",
+    "Er trinkt kalten Saft.",
+    "Sie liest ein Buch.",
+    "Die Blume riecht gut.",
+    "Wir bauen eine Höhle.",
+    "Ich esse gern Nudeln.",
+    "Dort wächst ein Baum.",
+    "Sie tragen einen Korb.",
+    "Die Kinder spielen im Garten.",
+    "Der Hase frisst eine Möhre.",
+    "Auf der Wiese steht ein Pferd.",
+    "Die Katze jagt eine Maus.",
+    "Mein Opa liest die Zeitung.",
+    "Im Winter bauen wir einen Schneemann.",
+    "Der Bus hält vor der Schule.",
+    "Die Ente schwimmt auf dem Teich.",
+    "In der Pause essen wir unser Brot.",
+    "Der Bäcker backt Brot und Kuchen.",
+    "Meine Schwester hat einen Hamster.",
+    "Am Abend leuchten die Sterne am Himmel.",
+    "Die Biene fliegt von Blume zu Blume.",
+    "Der Frosch springt in den Teich.",
+    "Wir packen Hefte und Stifte in den Ranzen.",
+    "Die Bäuerin füttert die Hühner mit Körnern.",
+    "[Tom|E] füttert seinen Hund.",
+    "[Anni|E] und [Leon|E] bauen eine Burg.",
+    "Heute kommt [Sofie|E] zu Besuch.",
+    "[Linus|E] fährt mit dem Rad zur Schule.",
+    "Wir fahren im Sommer nach [Hamburg|E].",
+    "Der Hund von [Maria|E] heißt [Bello|E].",
+    "[Mia|E] gibt [Ben|E] einen Stift.",
+    "Meine Freundin [Lina|E] wohnt neben uns.",
+    "Am Sonntag besucht [Emil|E] seinen Opa.",
+    "Die Katze von [Paula|E] schläft im Korb.",
     "[Karl|E] und [Levin|E] sammeln Äpfel im Garten.",
     "[Lea|E] räumt ihr Zimmer auf.",
     "[Paul|E] singt ein Lied.",
@@ -2436,6 +2543,21 @@
     "Nach dem [Turnen|Nv] habe ich großen [Hunger|Ng].",
     "Wir haben viel [Glück|Ng] gehabt.",
     "Zum [Basteln|Nv] brauchen wir Kastanien.",
+    "Das [Lachen|Nv] steckt alle an.",
+    "Beim [Rechnen|Nv] hilft mir mein Bruder.",
+    "Das [Singen|Nv] macht uns [Freude|Ng].",
+    "Ich habe eine gute [Idee|Ng].",
+    "Der [Mut|Ng] der Maus ist groß.",
+    "Vor [Wut|Ng] stampft er auf den Boden.",
+    "Zum [Schlafen|Nv] braucht [Momo|E] sein Kissen.",
+    "Das [Tanzen|Nv] gefällt mir sehr.",
+    "Mein [Traum|Ng] war heute schön.",
+    "Nach dem [Baden|Nv] bin ich sauber.",
+    "Sie hat großes [Heimweh|Ng].",
+    "Beim [Klettern|Nv] passe ich gut auf.",
+    "Die [Liebe|Ng] zu Tieren ist wichtig.",
+    "Das [Warten|Nv] dauert mir zu lange.",
+    "Er hat [Durst|Ng] nach dem [Rennen|Nv].",
   ];
 
   /*
@@ -2456,13 +2578,13 @@
     ["machen", "mache", "machte", "gemacht", "habe", "Hausaufgaben", false],
     ["lernen", "lerne", "lernte", "gelernt", "habe", "Englisch", false],
     ["putzen", "putze", "putzte", "geputzt", "habe", "die Zähne", false],
-    ["hüpfen", "hüpfe", "hüpfte", "gehüpft", "bin", "auf dem Trampolin", false],
+    ["hüpfen", "hüpfe", "hüpfte", "gehüpft", "bin", "über die Pfütze", false],
     ["gehen", "gehe", "ging", "gegangen", "bin", "in die Schule", true],
     ["laufen", "laufe", "lief", "gelaufen", "bin", "schnell", true],
-    ["schwimmen", "schwimme", "schwamm", "geschwommen", "bin", "im See", true],
+    ["schwimmen", "schwimme", "schwamm", "geschwommen", "bin", "über den See", true],
     ["fahren", "fahre", "fuhr", "gefahren", "bin", "mit dem Rad", true],
     ["kommen", "komme", "kam", "gekommen", "bin", "spät nach Hause", true],
-    ["springen", "springe", "sprang", "gesprungen", "bin", "hoch", true],
+    ["springen", "springe", "sprang", "gesprungen", "bin", "ins Wasser", true],
     ["essen", "esse", "aß", "gegessen", "habe", "einen Apfel", true],
     ["trinken", "trinke", "trank", "getrunken", "habe", "Saft", true],
     ["singen", "singe", "sang", "gesungen", "habe", "ein Lied", true],
@@ -2735,6 +2857,15 @@
     text: `${before}${item.en} = ${item.de}.`,
     speech: [{ en: item.en }, `heißt ${item.de}.`],
   });
+  // Pictures a child may name with the same word (the rain cloud is a cloud,
+  // the teddy a bear) never share a task.
+  const EN_LOOKALIKE = [
+    ["cloud", "rain"], ["bear", "teddy"], ["mum", "girl", "grandma"], ["dad", "boy", "grandpa"],
+    ["pen", "pencil", "crayon"],
+  ];
+  const lookAlike = (a, b) => a !== b && EN_LOOKALIKE.some((group) => group.includes(a) && group.includes(b));
+  // Keeps the order and drops every word that looks like an earlier one.
+  const apartWords = (words) => words.filter((word, i) => !words.slice(0, i).some((x) => lookAlike(x, word)));
   // A sound-alike group first, filled up with other sound-alike words.
   function similarWords(answer, count, random) {
     const group = EN_SIMILAR.find((x) => x.includes(answer));
@@ -2749,7 +2880,7 @@
       const item = pick(pool.filter((x) => x.en !== previous?.answer), random);
       const words = config.similar
         ? similarWords(item.en, config.choices, random)
-        : [item.en, ...shuffle(pool.filter((x) => x !== item), random).map((x) => x.en)].slice(0, config.choices);
+        : apartWords([item.en, ...shuffle(pool.filter((x) => x !== item), random).map((x) => x.en)]).slice(0, config.choices);
       const choices = shuffle(words, random);
       return {
         answer: item.en,
@@ -2769,7 +2900,7 @@
         const group = pick(EN_SIMILAR, random);
         const rest = shuffle(EN_WORDS.filter((x) => !group.includes(x.en)), random).map((x) => x.en);
         words = [...group, ...rest].slice(0, config.choices);
-      } else words = shuffle(enWordPool(config), random).slice(0, config.choices).map((x) => x.en);
+      } else words = apartWords(shuffle(enWordPool(config), random).map((x) => x.en)).slice(0, config.choices);
       // In sound-alike rounds the missing word is one of the look-alikes.
       const candidates = (config.similar ? words.slice(0, 2) : words).filter((x) => x !== previous?.answer);
       const answer = pick(candidates.length ? candidates : words, random);
@@ -2792,9 +2923,10 @@
       const pattern = pick(config.patterns, random);
       const letters = [...new Set(pattern)];
       const topic = pick(["toys", "animals", "food", "nature"], random);
-      const words = shuffle(EN_WORDS.filter((x) => x.topic === topic), random)
-        .slice(0, Math.max(letters.length, config.choices))
-        .map((x) => x.en);
+      const words = apartWords(shuffle(EN_WORDS.filter((x) => x.topic === topic), random).map((x) => x.en)).slice(
+        0,
+        Math.max(letters.length, config.choices),
+      );
       const unit = [...pattern].map((letter) => words[letters.indexOf(letter)]);
       const period = unit.length;
       const length = Math.min(10, Math.max(5, 2 * period + between(0, period, random)));
@@ -2880,7 +3012,8 @@
       // three – thirteen, four – fourteen: the classic mix-up.
       const pool = (config.similar ? [n + 10, n - 10, n + 1, n - 1, n + 2] : [n + 1, n - 1, n + 2, n - 2]).filter(inRange);
       const forced = config.similar ? [n + 10, n - 10].filter((x) => inRange(x) && x > 0) : [];
-      const choices = numberOptions(n, forced, pool, config.choices, random);
+      // Fill up inside the level only: beyond twenty there is no English word.
+      const choices = numberOptions(n, forced, pool, config.choices, random, [], config.max);
       return {
         answer: String(n),
         show: config.show,
@@ -3095,8 +3228,8 @@
           speech: `${numberWord(dividend)} geteilt durch ${numberWord(k)}`,
           helpText: `${times(n, k)} = ${n * k}, ${times(n + 1, k)} = ${(n + 1) * k}`,
           explain: {
-            text: `${times(n, k)} = ${n * k}, bis ${dividend} fehlen noch ${r}: ${dividend} : ${k} = ${answer}.`,
-            speech: `${capitalize(timesWord(n, k))} ist ${numberWord(n * k)}. Bis ${numberWord(dividend)} fehlen noch ${numberWord(r)}. Also ${numberWord(n)} Rest ${numberWord(r)}.`,
+            text: `${times(n, k)} = ${n * k}, bis ${dividend} ${r === 1 ? "fehlt" : "fehlen"} noch ${r}: ${dividend} : ${k} = ${answer}.`,
+            speech: `${capitalize(timesWord(n, k))} ist ${numberWord(n * k)}. Bis ${numberWord(dividend)} ${r === 1 ? "fehlt" : "fehlen"} noch ${numberWord(r)}. Also ${numberWord(n)} Rest ${numberWord(r)}.`,
           },
         };
       }
@@ -3314,7 +3447,7 @@
         const rest = random() < 0.3 ? between(1, 9, random) : 5 * between(2, 19, random);
         answer = whole * 100 + rest;
         left = `${whole},${String(rest).padStart(2, "0")} ${big}`;
-        leftSpeech = `${numberWord(whole)} ${UNITS[big][1]} ${numberWord(rest)}`;
+        leftSpeech = `${amountWord(whole, big)} ${numberWord(rest)}`;
         forced = [Number(`${whole}${rest}`), whole * 1000 + rest];
       } else {
         // 1,5 km = 1500 m.
@@ -3493,8 +3626,15 @@
    */
   function generateArticle(config, previous, random) {
     const ask = pick(config.asks, random);
+    // Without a picture "Mädchen" may be one or many (das or die), so nouns
+    // with the same form in the plural need the picture.
+    const sameForm = (x) => x.plural === x.word;
     const pool = NOUNS.filter(
-      (x) => x.word !== previous?.word && (ask !== "group" || x.group) && (ask !== "pluralArticle" || x.plural !== x.word),
+      (x) =>
+        x.word !== previous?.word &&
+        (ask !== "group" || x.group) &&
+        (ask !== "pluralArticle" || !sameForm(x)) &&
+        (ask !== "article" || config.picture || !sameForm(x)),
     );
     const noun = pick(pool, random);
     const base = { ask, word: noun.word, icon: noun.icon, picture: Boolean(config.picture), article: noun.article };
@@ -3713,7 +3853,11 @@
   function generateEnding(config, previous, random) {
     const ask = config.ask === "both" ? pick(["ending", "word"], random) : config.ask;
     const items = ENDING_WORDS.filter(
-      (x) => config.kinds.includes(x.kind) && (!config.picture || x.icon) && x.word !== previous?.word,
+      (x) =>
+        config.kinds.includes(x.kind) &&
+        (!config.picture || x.icon) &&
+        x.word !== previous?.word &&
+        (ask !== "ending" || config.picture || !ENDING_TWINS.has(x.word)),
     );
     const item = pick(items, random);
     const choices =
@@ -3963,7 +4107,7 @@
         choices: shuffle(["habe", "bin"], random),
         speech: [present, `Gestern … ich ${verb.rest} ${verb.part}.`],
         explain: {
-          text: `${full} ${verb.aux === "bin" ? "Bei Bewegung von einem Ort zum anderen sagt man meistens bin." : "Die meisten Verben bilden das Perfekt mit habe."}`,
+          text: `${full} ${verb.aux === "bin" ? "Bei Bewegung von einem Ort zum anderen (gehen, laufen, fahren) sagt man bin." : "Die meisten Verben bilden das Perfekt mit habe."}`,
           speech: [full],
         },
         cue: `Vorlesen: ${present} Gestern … ich ${verb.rest} ${verb.part}.`,
@@ -4002,6 +4146,8 @@
   const mathSpeech = (text) =>
     capitalize(
       text
+        // "1 Zehner" is "ein Zehner", never "eins Zehner".
+        .replace(/\b1 (?=(Einer|Zehner|Hunderter|Tausender)\b)/g, "ein ")
         .replace(/\d+/g, (n) => numberWord(Number(n)))
         .replace(/(^|\s)\?(?=\s|$)/g, "$1wie viel")
         .replace(/ · /g, " mal ")
@@ -4229,6 +4375,8 @@
     while (!tens && a % 10 === 0);
     const b = target - a;
     const next = Math.ceil(a / 10) * 10;
+    // 93 + ? = 100: the next ten is the target already, so only the ones count.
+    const near = next === target;
     // Slip: each digit completed to 10 (37 + 73 = 100), or the count of tens.
     const slips = tens ? [b / 10] : [b + 10];
     return {
@@ -4243,10 +4391,16 @@
       speech: `${numberWord(a)} plus wie viel ist ${numberWord(target)}?`,
       tip: tens
         ? said(`Wie viele Zehner fehlen bis ${target}?`)
-        : said(`Rechne erst bis zum nächsten Zehner, dann bis ${target}.`),
-      help: tens ? said(`${a / 10} Zehner + ? Zehner = ${target / 10} Zehner`) : said(`${a} + ${next - a} = ${next}`),
-      help2: tens ? null : said(`${a} + ${next - a} = ${next}, ${next} + ${target - next} = ${target}`),
-      explain: tens
+        : near
+          ? said(`Schau auf die Einer: Wie viele fehlen bis zum nächsten Zehner?`)
+          : said(`Rechne erst bis zum nächsten Zehner, dann bis ${target}.`),
+      help: tens
+        ? said(`${a / 10} Zehner + ? Zehner = ${target / 10} Zehner`)
+        : near
+          ? said(`${a % 10} + ? = 10`)
+          : said(`${a} + ${next - a} = ${next}`),
+      help2: tens || near ? null : said(`${a} + ${next - a} = ${next}, ${next} + ${target - next} = ${target}`),
+      explain: tens || near
         ? said(`${a} + ${b} = ${target}.`)
         : said(`${a} + ${next - a} = ${next}, ${next} + ${target - next} = ${target}. Also ${a} + ${b} = ${target}.`),
       cue: `Vorlesen: ${a} + ? = ${target}`,
@@ -5592,7 +5746,7 @@
     }
     if (mode === "line") {
       const span = config.span;
-      const from = span >= 100 ? 0 : 10 * between(0, (100 - span) / 10, random);
+      const from = config.from ?? (span >= 100 ? 0 : 10 * between(0, (100 - span) / 10, random));
       const to = from + span;
       const step = { tens: 10, fives: 5 }[config.at] || 1;
       const labelled = (x) => (x - from) % config.labels === 0;
@@ -6044,6 +6198,7 @@
             [a, b] = [between(21, 89, random), between(11, 69, random)];
             if (minus && a < b) [a, b] = [b, a];
           } while (
+            b % 10 === 0 ||
             (minus
               ? config.carry
                 ? a % 10 >= b % 10 || b % 10 === 0
@@ -6125,7 +6280,7 @@
             [n, k - 1],
           ].filter(([x, y]) => x >= 1 && y >= 1 && !(x === k && y === n));
           answer = times(n, k);
-          const options = [answer, `${n} + ${k}`, ...shuffle(wrong, random).map(([x, y]) => times(x, y))];
+          const options = [answer, ...(n + k === n * k ? [] : [`${n} + ${k}`]), ...shuffle(wrong, random).map(([x, y]) => times(x, y))];
           choices = shuffle([...new Set(options)].slice(0, config.choices), random);
           say = Object.fromEntries(
             choices.map((choice) => {
@@ -6648,8 +6803,8 @@
         answer: String(answer),
         choices: numberOptions(answer, forced, [answer + 1, answer - 1, answer + 2], config.choices, random),
         explain: {
-          text: `${capitalize(where)} sind ${answer} ${answer === 1 ? "Ding" : "Dinge"}.`,
-          speech: `${capitalize(where)} sind ${numberWord(answer)} ${answer === 1 ? "Ding" : "Dinge"}.`,
+          text: `${capitalize(where)} ${answer === 1 ? "ist 1 Ding" : `sind ${answer} Dinge`}.`,
+          speech: `${capitalize(where)} ${answer === 1 ? "ist ein Ding" : `sind ${numberWord(answer)} Dinge`}.`,
         },
       };
     }
@@ -6768,6 +6923,9 @@
       rounds: 0,
       levels: defaultLevels(),
       lastPlayed: {},
+      // Games the child knows: every game of the app when the save starts.
+      // Games added later carry a "Neu" mark until they are opened once.
+      seen: ACTIVITIES.map((x) => x.id),
       // Highest level reached per game (opens games of higher grades early).
       reached: {},
       pet: { full: 40, joy: 60, updatedAt: 0 },
@@ -6894,7 +7052,18 @@
       const best = Math.max(stored, ...history.map(([, level]) => level));
       if (best > 0) state.reached[mode] = best;
     }
+    // Saves from before the "Neu" mark knew every game except those added with it.
+    const ids = ACTIVITIES.map((x) => x.id);
+    const seen = Array.isArray(raw.seen) ? raw.seen : ids.filter((id) => !MARKED_NEW.includes(id));
+    state.seen = ids.filter((id) => seen.includes(id) || state.lastPlayed[id] || state.stats.games[id]);
     return state;
+  }
+  // A game is new for the child until it is opened for the first time.
+  function isNew(state, mode) {
+    return !state.seen.includes(mode);
+  }
+  function markSeen(state, mode) {
+    if (isNew(state, mode)) state.seen.push(mode);
   }
 
   /*
@@ -7827,6 +7996,8 @@
     subjectsFor,
     isOpen,
     openGames,
+    isNew,
+    markSeen,
     unlockedBy,
     levelGrade,
     gradeStart,

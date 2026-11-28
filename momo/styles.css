@@ -4269,3 +4269,20 @@ body:has(dialog[open]) {
     animation: none;
   }
 }
+/* "Neu" on games never opened, and on the cards leading to them */
+.subject-card {
+  position: relative;
+}
+.new-badge {
+  position: absolute;
+  top: -9px;
+  left: 16px;
+  padding: 3px 10px;
+  border-radius: 99px;
+  background: #ffd98a;
+  box-shadow: 0 2px 0 #e9b949;
+  color: #5c4200;
+  font-size: 0.8rem;
+  font-weight: 800;
+  line-height: 1.3;
+}

@@ -410,16 +410,21 @@
     $("#start-button").innerHTML =
       `<span aria-hidden="true">▶</span> Spielen<small>${next.icon} ${next.title}</small>`;
     $("#subject-grid").innerHTML = C.subjectsFor(grade, state).map((subject) => {
-      const icons = C.categoriesFor(subject.id, grade, state)
-        .map((x) => x.icon)
-        .join(" ");
-      return `<button class="subject-card ${subject.color}" data-subject="${subject.id}"><span class="subject-icon" aria-hidden="true">${subject.icon}</span><span class="subject-title">${subject.title}</span><span class="subject-icons" aria-hidden="true">${icons}</span></button>`;
+      const categories = C.categoriesFor(subject.id, grade, state);
+      const icons = categories.map((x) => x.icon).join(" ");
+      return `<button class="subject-card ${subject.color}" data-subject="${subject.id}">${newBadge(categories.flatMap((x) => x.games))}<span class="subject-icon" aria-hidden="true">${subject.icon}</span><span class="subject-title">${subject.title}</span><span class="subject-icons" aria-hidden="true">${icons}</span></button>`;
     }).join("");
+  }
+  // "Neu" on games the child has never opened, and on the cards that lead to them.
+  function newBadge(games) {
+    return games.some((id) => C.isNew(state, id))
+      ? '<span class="new-badge"><span aria-hidden="true">✨ </span>Neu</span>'
+      : "";
   }
   function activityCard(activity) {
     const level = state.levels[activity.id];
     const max = C.maxLevel(activity.id);
-    return `<button class="activity-card ${activity.color}" data-activity="${activity.id}"><span class="activity-icon" aria-hidden="true">${activity.icon}</span><span class="activity-title">${activity.title}</span>${activity.together ? '<span class="together-badge" title="Mit einem Erwachsenen">👥 zu zweit</span>' : ""}<span class="activity-level"><span class="level-bar" aria-hidden="true"><span style="width:${((level + 1) / (max + 1)) * 100}%"></span></span>Stufe ${level + 1}</span></button>`;
+    return `<button class="activity-card ${activity.color}" data-activity="${activity.id}">${newBadge([activity.id])}<span class="activity-icon" aria-hidden="true">${activity.icon}</span><span class="activity-title">${activity.title}</span>${activity.together ? '<span class="together-badge" title="Mit einem Erwachsenen">👥 zu zweit</span>' : ""}<span class="activity-level"><span class="level-bar" aria-hidden="true"><span style="width:${((level + 1) / (max + 1)) * 100}%"></span></span>Stufe ${level + 1}</span></button>`;
   }
   function openMenu(subject, category = null) {
     menu = { subject, category };
@@ -451,7 +456,7 @@
               .map((id) => C.ACTIVITIES.find((activity) => activity.id === id).icon)
               .join(" ");
             const count = `${x.games.length} ${x.games.length === 1 ? "Spiel" : "Spiele"}`;
-            return `<button class="activity-card category-card ${x.color}" data-category="${x.id}"><span class="activity-icon" aria-hidden="true">${x.icon}</span><span class="activity-title">${x.title}</span><span class="category-games"><span aria-hidden="true">${icons}</span> ${count}</span></button>`;
+            return `<button class="activity-card category-card ${x.color}" data-category="${x.id}">${newBadge(x.games)}<span class="activity-icon" aria-hidden="true">${x.icon}</span><span class="activity-title">${x.title}</span><span class="category-games"><span aria-hidden="true">${icons}</span> ${count}</span></button>`;
           })
           .join("");
   }
@@ -482,6 +487,7 @@
     suggestion = null;
     save((latest) => {
       latest.lastPlayed[mode] = Date.now();
+      C.markSeen(latest, mode);
     });
     showView("game", false);
     $("#game-icon").textContent = activity.icon;
@@ -911,7 +917,10 @@
       // First listen again, then the spelling rule as a written and spoken tip.
       const rule = C.MERK_RULES[q.rule];
       replay = q.speech;
-      if (n === 1) message = "Das ist ein Merkwort: Man schreibt es anders, als man es hört. Hör noch einmal hin!";
+      if (n === 1)
+        message = rule.plain
+          ? "Hör noch einmal genau hin! Nicht jedes Wort ist ein Merkwort."
+          : "Das ist ein Merkwort: Man schreibt es anders, als man es hört. Hör noch einmal hin!";
       else {
         message = `Tipp: ${rule.text}`;
         $("#merk-tip").textContent = rule.text;
