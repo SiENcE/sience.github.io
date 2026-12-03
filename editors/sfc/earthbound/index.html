@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>EarthBound editor (SNES)</title>
+<meta name="description" content="Browser-based world map viewer/editor for EarthBound (SNES, USA). Unofficial fan tool, bring your own ROM.">
+<style>
+  :root { color-scheme: dark; }
+  [hidden] { display:none !important; }
+  body { margin:0; font:13px system-ui, sans-serif; background:#1b1d2a; color:#dde; display:flex; flex-direction:column; height:100vh; }
+  header { padding:6px 10px; background:#272a3d; display:flex; gap:8px 14px; align-items:center; flex-wrap:wrap; }
+  header h1 { font-size:15px; margin:0 6px 0 0; font-weight:600; }
+  .grp { display:flex; gap:5px; align-items:center; }
+  .sep { width:1px; align-self:stretch; background:#4a4e70; }
+  .spacer { flex:1; }
+  button, select, input[type=number], input[type=text] { background:#3a3f5c; color:#eef; border:1px solid #555a7a; padding:3px 8px; border-radius:3px; font:inherit; }
+  button:hover:not(:disabled) { background:#4a5078; cursor:pointer; }
+  button:disabled { opacity:.45; cursor:default; }
+  button.on { background:#6a73c8; }
+  button.primary { background:#3f7a4a; border-color:#5aa468; } button.primary:hover:not(:disabled) { background:#4f9a5c; }
+  button.danger { background:#7a3f3f; border-color:#a45a5a; } button.danger:hover:not(:disabled) { background:#9a4f4f; }
+  input.num { width:5.2em; }
+  main { flex:1; display:flex; min-height:0; }
+  #mapcol { flex:1; display:flex; flex-direction:column; min-width:0; }
+  .tools { padding:4px 10px; background:#222538; display:flex; gap:6px 12px; align-items:center; flex-wrap:wrap; border-bottom:1px solid #333a58; }
+  .tools label { display:flex; align-items:center; gap:3px; cursor:pointer; }
+  #stage { flex:1; position:relative; overflow:hidden; background:#10111a; min-height:0; }
+  #view { position:absolute; left:0; top:0; width:100%; height:100%; display:block; cursor:crosshair; background:#10111a; }
+  #view.grab { cursor:grabbing; }
+  #mapcol.world > #maptools, #mapcol.world > #stage, #mapcol.music > #maptools, #mapcol.music > #stage, #mapcol.stats > #maptools, #mapcol.stats > #stage, #mapcol.battle > #maptools, #mapcol.battle > #stage, #mapcol.tiles > #maptools, #mapcol.tiles > #stage { display:none; }
+  #views button.on { background:#6a73c8; } #p-tiles #palwrap { display:none; } #tabs button.off { display:none; }
+  #tileswrap { flex:1; min-height:0; display:flex; flex-direction:column; background:#10111a; } #tileswrap[hidden] { display:none; } #mtBody { flex:1; min-height:0; overflow:auto; padding:8px 10px; } #mtCanvas { image-rendering:pixelated; cursor:pointer; display:block; }
+  #battlewrap { flex:1; min-height:0; display:flex; flex-direction:column; background:#10111a; } #battlewrap[hidden] { display:none; }
+  #bbBody { flex:1; min-height:0; overflow:auto; padding:10px 12px; } #bbRow { display:flex; gap:12px; align-items:flex-start; flex-wrap:wrap; }
+  #bbCanvas { image-rendering:pixelated; border:1px solid #2a2f4c; background:#000; } #bbGraph { border:1px solid #2a2f4c; } #bbInfo { min-width:280px; max-width:520px; flex:1; }
+  .bbpal { display:flex; flex-wrap:wrap; gap:2px; margin:4px 0; } .bbpal .sw { width:16px; height:16px; border:1px solid #333a58; } .bbpal .sw.cyc { border-color:#fc6; }
+  .bbList { max-height:32vh; overflow:auto; border:1px solid #333a58; margin:4px 0; } #bbThumbs { display:flex; flex-wrap:wrap; gap:3px; } canvas.bbth { cursor:pointer; border:1px solid #333a58; image-rendering:pixelated; } canvas.bbth:hover { border-color:#7cf; }
+  #statswrap { flex:1; min-height:0; display:flex; flex-direction:column; background:#10111a; } #statswrap[hidden] { display:none; }
+  #sttools { flex:none; } #stBody { flex:1; min-height:0; overflow:auto; padding:10px 12px 24px; display:flex; flex-wrap:wrap; gap:12px; align-content:flex-start; }
+  .stc { background:#161828; border:1px solid #2a2f4c; border-radius:6px; padding:8px 12px 12px; max-width:100%; box-sizing:border-box; } .stc.wide { flex:1 1 100%; }
+  .stc h3 { margin:0; font-size:14px; color:#eef; font-weight:600; flex:1; } .sthd { display:flex; align-items:center; gap:8px; margin-bottom:2px; } .stc > .hint { max-width:760px; margin:2px 0 8px; }
+  button.sttb { font-size:11px; padding:1px 7px; } canvas.stchart { display:block; }
+  .stlg { display:flex; flex-wrap:wrap; gap:4px 14px; margin:2px 0 6px; font-size:12px; color:#cdd; } .stlgi { display:inline-flex; align-items:center; gap:4px; cursor:default; } .stlgi[title]:not([title='']) { cursor:pointer; } .stlgi.off { opacity:.35; text-decoration:line-through; }
+  .sttiles { display:grid; grid-template-columns:repeat(auto-fill, minmax(170px, 1fr)); gap:8px; } .sttile { background:#1c1f33; border:1px solid #2a2f4c; border-radius:5px; padding:8px 10px; } .sttile.go { cursor:pointer; } .sttile.go:hover { border-color:#7cf; }
+  .sttile .stv { font-size:20px; font-weight:600; color:#eef; overflow-wrap:anywhere; } .sttile .stl { color:#cdd; font-size:12px; margin-top:2px; } .sttile .hint { margin:2px 0 0; }
+  .stgrid { display:grid; grid-template-columns:repeat(2, max-content); gap:6px 18px; } .stgrid h4 { margin:4px 0 0; }
+  .sttbl { max-height:320px; overflow:auto; margin-top:8px; border:1px solid #2a2f4c; } .sttbl th { position:sticky; top:0; background:#1a1d2e; }
+  #stTip { position:fixed; z-index:30; pointer-events:none; background:#252840; border:1px solid #555a7a; border-radius:4px; padding:5px 8px; font-size:12px; line-height:1.45; color:#eef; max-width:420px; box-shadow:0 2px 10px rgba(0,0,0,.5); }
+  #musicwrap { flex:1; min-height:0; display:flex; flex-direction:column; background:#10111a; } #musicwrap[hidden] { display:none; }
+  #mutools { flex:none; } #mutools select { max-width:300px; } #muKeys { flex:none; padding:3px 8px; border-bottom:1px solid #333a58; }
+  #muGridBox { flex:1; min-height:0; overflow:auto; outline:none; position:relative; }
+  button.mute { padding:3px 6px; border-width:2px; } button.mute.on { opacity:.45; text-decoration:line-through; }
+  #worldwrap { flex:1; position:relative; overflow:hidden; background:#10111a; min-height:0; }
+  #wv { position:absolute; left:0; top:0; width:100%; height:100%; cursor:grab; }
+  .lg { display:inline-block; width:18px; height:0; border-top:2px solid; vertical-align:middle; margin-right:3px; }
+  #side { width:380px; min-width:300px; display:flex; flex-direction:column; background:#20233a; }
+  #splitter { flex:none; width:6px; cursor:col-resize; background:#2a2d44; border-left:1px solid #444; border-right:1px solid #333a58; touch-action:none; }
+  #splitter:hover, #splitter.drag { background:#4a5090; } body.resizing { cursor:col-resize; user-select:none; }
+  #tabs { display:flex; flex-wrap:wrap; border-bottom:1px solid #333a58; }
+  #tabs button { flex:1 1 auto; border-radius:0; border:0; border-bottom:2px solid transparent; background:none; padding:6px 2px; white-space:nowrap; font-size:12px; }
+  #tabs button.on { border-bottom-color:#7cf; background:#2a2f4c; }
+  #tabs button .badge { background:#a33; color:#fff; border-radius:8px; padding:0 5px; margin-left:3px; font-size:11px; } #tabs button .badge.w { background:#a80; }
+  .pane { display:none; flex:1; overflow:auto; padding:6px 8px; } .pane.on { display:block; }
+  table { border-collapse:collapse; width:100%; font-size:12px; }
+  th, td { padding:1px 4px; border-bottom:1px solid #333a58; text-align:left; }
+  tbody tr { cursor:pointer; } tr.sel { background:#3d4580; } tbody tr:hover { background:#2c3350; }
+  .hint { color:#99a; font-size:12px; margin:4px 0; }
+  h4 { margin:8px 0 3px; font-size:13px; color:#cde; }
+  .fld { display:flex; align-items:baseline; gap:6px; margin:2px 0; } .fld label { width:104px; flex:none; color:#aab; } .fld .v { font-family:monospace; min-width:0; overflow-wrap:anywhere; }
+  .props { border:1px solid #333a58; background:#1a1d2e; padding:4px 8px; margin:4px 0 8px; border-radius:3px; }
+  .props h4 { margin:2px 0 4px; } .props .acts { margin-top:5px; display:flex; gap:5px; flex-wrap:wrap; }
+  .row { display:flex; gap:10px; align-items:flex-start; margin:4px 0; flex-wrap:wrap; }
+  canvas.px { image-rendering:pixelated; border:1px solid #3a3f5c; }
+  #coll, #lay { display:grid; grid-template-columns:repeat(4,38px); gap:2px; margin:3px 0; }
+  #coll div, #lay div { height:22px; display:flex; align-items:center; justify-content:center; font:11px monospace; border:1px solid #333a58; border-radius:3px; background:#161828; }
+  #palwrap { overflow:auto; } #pal { display:block; image-rendering:pixelated; cursor:pointer; border:1px solid #3a3f5c; }
+  .chip { display:inline-block; margin:1px 2px 1px 0; padding:0 6px; border:1px solid #444a6c; border-radius:9px; cursor:pointer; font:11px monospace; } .chip:hover { background:#3d4580; }
+  .pb { display:flex; gap:6px; padding:3px 4px; border-bottom:1px solid #333a58; cursor:pointer; } .pb:hover { background:#2c3350; }
+  .pb .sev { flex:none; width:4.6em; font-weight:600; } .pb.error .sev { color:#f66; } .pb.warning .sev { color:#fc6; } .pb.note .sev { color:#99a; } .pb.note { color:#99a; }
+  dl { display:grid; grid-template-columns:auto 1fr; gap:2px 10px; margin:4px 0; } dt { color:#aab; } dd { margin:0; font-family:monospace; overflow-wrap:anywhere; }
+  #footer { display:flex; align-items:center; background:#272a3d; padding:0 10px; gap:14px; }
+  #copyright { color:#99a; font-size:12px; padding-right:12px; border-right:1px solid #4a4e70; white-space:nowrap; }
+  #cursor { color:#99a; font:12px monospace; white-space:nowrap; min-width:30em; }
+  #status { flex:1; padding:4px 0; font-family:monospace; min-height:1.3em; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .bad { color:#f66; } .good { color:#7d9; } .warn { color:#fc6; }
+  #welcome { position:fixed; inset:0; background:rgba(16,17,26,.96); z-index:10; display:flex; align-items:center; justify-content:center; }
+  #welcome .box { max-width:560px; padding:24px 32px; background:#272a3d; border:1px solid #555a7a; border-radius:8px; text-align:center; cursor:pointer; }
+  #welcome.drag .box { border-color:#7cf; background:#2c3350; }
+  #welcome h2 { margin:0 0 8px; } #welcome p { color:#aab; line-height:1.5; }
+  #help { position:fixed; inset:0; z-index:20; background:rgba(10,11,18,.88); display:flex; align-items:center; justify-content:center; }
+  #help .win { width:min(860px,94vw); height:min(82vh,760px); background:#252840; border:1px solid #555a7a; border-radius:8px; display:flex; flex-direction:column; }
+  #help .hd { display:flex; gap:8px; align-items:center; padding:8px 12px; border-bottom:1px solid #444; } #help .hd h2 { margin:0; font-size:16px; flex:1; }
+  #help .bd { display:flex; min-height:0; flex:1; } #help nav { width:170px; flex:none; border-right:1px solid #444; overflow:auto; padding:6px 0; }
+  #help nav a { display:block; padding:5px 12px; cursor:pointer; color:#cde; } #help nav a.on { background:#3d4580; }
+  #help .txt { flex:1; overflow:auto; padding:6px 16px 16px; line-height:1.5; } #help h3 { margin:14px 0 4px; color:#cde; }
+  #help .good, #help .avoid { padding:6px 10px; border-radius:4px; margin:8px 0; } #help .good { background:#16301e; border-left:3px solid #4a4; color:#cfe8d2; } #help .avoid { background:#35181a; border-left:3px solid #c44; color:#f0d0d0; }
+  #txList { max-height:30vh; overflow:auto; border:1px solid #333a58; margin:4px 0; }
+  #txList td:first-child { white-space:nowrap; color:#99a; }
+  .txv { background:#161828; border:1px solid #333a58; border-radius:3px; padding:6px 8px; margin-top:4px; font:13px/1.55 monospace; white-space:pre-wrap; overflow-wrap:anywhere; }
+  .txv .cc { font-size:10.5px; color:#fc6; background:#2a2b3c; border-radius:3px; padding:0 3px; margin:0 1px; }
+  .txv .cc.flow { color:#f9a; } .txv .cc.flag { color:#7cf; } .txv .cc.end { color:#99a; }
+  .txv a.lnk, a.lnk { color:#7cf; cursor:pointer; text-decoration:underline; }
+  .txv .dict { border-bottom:1px dotted #557; }
+  .muList { max-height:24vh; overflow:auto; border:1px solid #333a58; margin:4px 0; } #muScope { display:block; width:100%; max-width:420px; background:#10111a; margin:4px 0; } label.mu { margin-right:6px; cursor:pointer; } button.sfx { min-width:34px; padding:1px 3px; margin:1px; font:11px monospace; }
+  table.trk { width:auto; border-collapse:separate; border-spacing:0; font:13px Consolas, 'DejaVu Sans Mono', Menlo, monospace; }
+  table.trk th { position:sticky; top:0; z-index:2; background:#1a1d2e; color:#99a; font-weight:normal; padding:1px 4px; text-align:left; white-space:nowrap; }
+  table.trk thead tr:nth-child(2) th { top:21px; } table.trk th.vh { color:#eee; font-weight:bold; border-top:3px solid; border-left:1px solid #333a58; } table.trk th.rn { text-align:right; left:0; z-index:3; }
+  table.trk td { padding:0 4px; white-space:nowrap; height:19px; line-height:19px; } table.trk td.rn { position:sticky; left:0; background:#1a1d2e; color:#667; text-align:right; z-index:1; border-right:1px solid #333a58; }
+  table.trk td.nt { min-width:42px; border-left:1px solid #2a2f4c; font-weight:bold; } table.trk td.ln { min-width:26px; color:#9bd; text-align:right; } table.trk td.in { min-width:22px; color:#dd8; text-align:right; } table.trk td.fx { min-width:88px; max-width:130px; overflow:hidden; text-overflow:ellipsis; color:#c9a; font-size:11px; }
+  table.trk td.knote { color:#fff; } table.trk td.kperc { color:#f9c; } table.trk td.ktie { color:#8c8; } table.trk td.krest { color:#778; } table.trk td.cont { color:#556; font-weight:normal; } table.trk td.sub { color:#9bd; }
+  table.trk tbody tr:nth-child(4n+1) td { border-top:1px solid #272b45; }
+  table.trk tr.past td { opacity:.5; } table.trk tr.cur td { background:#3a4a8a; } table.trk td[data-r] { cursor:pointer; } table.trk td.ed { box-shadow: inset 0 0 0 1px #fc6; color:#fc6; } table.trk td.selc { outline:1px solid #7cf; background:#3d4580; } .muEdit { margin-top:6px; } table.trk tr:hover { background:transparent; }
+  #dtList { max-height:30vh; overflow:auto; border:1px solid #333a58; margin:4px 0; } #dtList td:first-child { color:#99a; white-space:nowrap; }
+  .sd { font-size:10px; margin:0 1px; } .sd.game { color:#4c6; } .sd.code { color:#6af; } .sd.guess { color:#fc6; } .sd.unknown { color:#888; }
+  .props input.edited, .props select.edited { border-color:#fc6; background:#4a4530; }
+  kbd { background:#3a3f5c; border:1px solid #555a7a; border-radius:3px; padding:0 4px; font:12px monospace; }
+</style>
+</head>
+<body>
+<header>
+  <h1 data-i="EarthBound editor (SNES)">EarthBound editor (SNES)</h1>
+  <div class="grp"><button id="bLoad" data-i="Load ROM...">Load ROM...</button><span id="fname" class="hint"></span><input type="file" id="fRom" accept=".sfc,.smc,.bin" hidden></div>
+  <div class="sep"></div>
+  <div class="grp" id="views"><button data-view="map" class="on" title="the map (Esc from the other views)" data-i="Map">Map</button><button data-view="world" id="bWorldMap" title="W: rooms and how the doors connect them" data-i="World map">World map</button><button data-view="music" data-i="Music">Music</button><button data-view="battle" data-i="Battle">Battle</button><button data-view="stats" data-i="Stats">Stats</button><button data-view="tiles" title="the metatiles of a tileset, big; click = brush" data-i="Metatiles">Metatiles</button></div>
+  <div class="spacer"></div>
+  <div class="grp"><button id="bUndo" disabled title="Undo (Ctrl+Z)">&#8630;</button><button id="bRedo" disabled title="Redo (Ctrl+Y)">&#8631;</button><span id="edcount" class="hint"></span></div>
+  <div class="grp"><button id="bDebug" disabled data-i="Debug menu">Debug menu</button></div>
+  <div class="grp"><button id="bHelp" title="F1" data-i="Help">Help</button><button id="langEn">EN</button><button id="langDe">DE</button></div>
+  <div class="grp"><button id="bOpenProj" disabled data-i="Open project...">Open project...</button><button id="bSaveProj" disabled data-i="Save project">Save project</button><button id="bSaveRom" class="primary" disabled data-i="Save ROM">Save ROM</button><input type="file" id="fProj" accept=".json,application/json" hidden></div>
+</header>
+<main>
+  <div id="mapcol">
+    <div class="tools" id="maptools">
+      <div class="grp"><span data-i="Go to cell">Go to cell</span> x <input id="gx" type="number" class="num" min="0" max="255" value="250"> y <input id="gy" type="number" class="num" min="0" max="319" value="30"><button id="bGo" data-i="Go">Go</button></div>
+      <div class="sep"></div>
+      <div class="grp"><button id="tSel" class="on" title="V" data-i="Select">Select</button><button id="tPaint" title="B" data-i="Paint">Paint</button>
+        <label title="1-4"><span data-i="Brush">Brush</span> <select id="brushSize"><option>1</option><option>2</option><option>3</option><option>4</option></select></label></div>
+      <div class="sep"></div>
+      <label><span data-i="Zoom">Zoom</span> <select id="zoom"><option value="0">12.5%</option><option value="1">25%</option><option value="2">50%</option><option value="3" selected>100%</option><option value="4">200%</option><option value="5">300%</option></select></label>
+      <label title="L"><span data-i="Layer">Layer</span> <select id="layerSel"><option value="0" data-i="All (game look)">All (game look)</option><option value="1" data-i="Foreground (BG2)">Foreground (BG2)</option><option value="2" data-i="Background only (BG1)">Background only (BG1)</option></select></label>
+      <div class="sep"></div>
+      <label title="C"><input type="checkbox" id="cColl"><span data-i="collision">collision</span></label>
+      <label title="G"><input type="checkbox" id="cSgrid" checked><span data-i="sector grid">sector grid</span></label>
+      <label><input type="checkbox" id="cGrid" checked><span data-i="cell grid">cell grid</span></label>
+      <label title="needs 200% or more"><input type="checkbox" id="cTgrid"><span data-i="tile grid 8x8">tile grid 8x8</span></label>
+      <label title="N"><input type="checkbox" id="cNpcs" checked><span data-i="NPCs">NPCs</span></label>
+      <label title="D"><input type="checkbox" id="cDoors" checked><span data-i="doors">doors</span></label>
+      <label title="E"><input type="checkbox" id="cZones"><span data-i="enemy zones">enemy zones</span></label>
+      <select id="zoneMetric" title="colour of the enemy zones"><option value="id" data-i="by placement id">by placement id</option><option value="exp" data-i="EXP per battle">EXP per battle</option><option value="money" data-i="money per battle">money per battle</option><option value="hp" data-i="enemy HP per battle">enemy HP per battle</option><option value="rate" data-i="spawn chance %">spawn chance %</option></select>
+      <label title="story state (inferred from the debug progress menu): NPCs that are not shown at that point are faded, enemy zones use the flags of that point"><span data-i="story">story</span> <input type="range" id="story" min="-1" max="34" value="-1" style="width:120px"><span id="storyLbl" class="hint">off</span></label>
+      <label><input type="checkbox" id="cNpcIds"><span data-i="NPC ids">NPC ids</span></label>
+      <label><input type="checkbox" id="cEdits" checked><span data-i="mark edits">mark edits</span></label>
+    </div>
+    <div id="stage"><canvas id="view"></canvas></div>
+    <div class="tools" id="worldtools" hidden>
+      <label title="a door leads there and another one back"><input type="checkbox" id="wl-two" checked><span class="lg" style="border-color:#3cb46e"></span><span data-i="two-way">two-way</span></label>
+      <label title="no door leads back"><input type="checkbox" id="wl-one" checked><span class="lg" style="border-color:#dc8c28"></span><span data-i="one-way">one-way</span></label>
+      <div class="sep"></div>
+      <label><input type="checkbox" id="wl-only"><span data-i="only selected">only selected</span></label>
+      <label><input type="checkbox" id="wl-thumbs" checked><span data-i="thumbnails">thumbnails</span></label>
+      <label><input type="checkbox" id="wl-labels" checked><span data-i="room numbers">room numbers</span></label>
+      <label><span data-i="layout">layout</span> <select id="wl-layout"><option value="graph" data-i="graph">graph</option><option value="geo" data-i="map positions">map positions</option></select></label>
+      <div class="sep"></div>
+      <button id="wl-fit" title="F" data-i="Fit">Fit</button>
+      <span class="hint" id="wl-stat"></span>
+    </div>
+    <div id="worldwrap" hidden><canvas id="wv"></canvas></div>
+    <div id="musicwrap" hidden>
+      <div class="tools" id="mutools"></div>
+      <div class="hint" id="muKeys"></div>
+      <div id="muGridBox" tabindex="0"><table id="muTrk" class="trk"></table></div>
+    </div>
+    <div id="tileswrap" hidden><div class="tools" id="mttools"></div><div class="hint" id="mtInfo" style="padding:3px 12px;margin:0"></div><div id="mtBody"><canvas id="mtCanvas" width="64" height="64"></canvas></div></div>
+    <div id="battlewrap" hidden><div class="tools" id="bbtools"></div><div class="hint" id="bbGroupLine" style="padding:3px 12px;margin:0"></div><div id="bbBody"><div id="bbRow"><canvas id="bbCanvas" width="512" height="448"></canvas><canvas id="bbGraph" width="180" height="448"></canvas><div id="bbInfo"></div></div></div></div>
+    <div id="statswrap" hidden><div class="tools" id="sttools"></div><div id="stBody"></div></div>
+  </div>
+  <div id="splitter" title="drag: resize the side panel - double-click: default / wide"></div>
+  <div id="side">
+    <div id="tabs"><button data-tab="cell" class="on" data-i="Cell">Cell</button><button data-tab="npcs" data-i="NPCs / doors">NPCs / doors</button><button data-tab="text" data-i="Text">Text</button><button data-tab="data" data-i="Data">Data</button><button data-tab="music" data-i="Music">Music</button><button data-tab="battle" data-i="Battle">Battle</button><button data-tab="stats" data-i="Stats">Stats</button><button data-tab="tiles" data-i="Metatiles">Metatiles</button><button data-tab="tilesets" data-i="Tilesets">Tilesets</button><button data-tab="prob"><span data-i="Problems">Problems</span><span id="badge" class="badge" hidden></span></button><button data-tab="world" data-i="World">World</button><button data-tab="info" data-i="Info">Info</button></div>
+    <div class="pane on" id="p-cell"></div>
+    <div class="pane" id="p-npcs"></div>
+    <div class="pane" id="p-text"></div>
+    <div class="pane" id="p-data"></div>
+    <div class="pane" id="p-music"></div>
+    <div class="pane" id="p-battle"></div>
+    <div class="pane" id="p-stats"></div>
+    <div class="pane" id="p-tiles"><div class="hint" id="tilesHint"></div><div id="mtSel"></div><div id="palwrap"><canvas id="pal"></canvas></div></div>
+    <div class="pane" id="p-tilesets"></div>
+    <div class="pane" id="p-prob"></div>
+    <div class="pane" id="p-world"></div>
+    <div class="pane" id="p-info"></div>
+  </div>
+</main>
+<div id="footer"><div id="copyright" data-i="unofficial fan tool, bring your own ROM">unofficial fan tool, bring your own ROM</div><div id="cursor"></div><div id="status"></div></div>
+<div id="help" hidden></div>
+<div id="stTip" hidden></div>
+<div id="welcome"><div class="box">
+  <h2 data-i="Choose your own ROM">Choose your own ROM</h2>
+  <p data-i="EarthBound (SNES, USA), 3 145 728 bytes. Everything is decoded here in the browser; nothing is uploaded and no game data is part of this page.">EarthBound (SNES, USA), 3 145 728 bytes. Everything is decoded here in the browser; nothing is uploaded and no game data is part of this page.</p>
+  <p data-i="Drop the .sfc / .smc file here or click to choose it.">Drop the .sfc / .smc file here or click to choose it.</p>
+  <p id="welcomeErr" class="bad"></p>
+</div></div>
+<script src="codec.js"></script>
+<script src="rom.js"></script>
+<script src="map.js"></script>
+<script src="npc.js"></script>
+<script src="doors.js"></script>
+<script src="worldmap.js"></script>
+<script src="text.js"></script>
+<script src="data.js"></script>
+<script src="spc.js"></script>
+<script src="audio.js"></script>
+<script src="song.js"></script>
+<script src="stats.js"></script>
+<script src="battlebg.js"></script>
+<script src="edits.js"></script>
+<script src="i18n.js"></script>
+<script src="help.js"></script>
+<script src="worldtab.js"></script>
+<script src="datatab.js"></script>
+<script src="musictab.js"></script>
+<script src="statstab.js"></script>
+<script src="battletab.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

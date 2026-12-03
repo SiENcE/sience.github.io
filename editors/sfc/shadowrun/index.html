@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Shadowrun editor (SNES)</title>
+<meta name="description" content="Browser-based scene viewer/editor for Shadowrun (SNES, Germany). Unofficial fan tool, bring your own ROM.">
+<style>
+  :root { color-scheme: dark; }
+  [hidden] { display:none !important; }
+  body { margin:0; font:13px system-ui, sans-serif; background:#1b1d2a; color:#dde; display:flex; flex-direction:column; height:100vh; }
+  header { padding:6px 10px; background:#272a3d; display:flex; gap:8px 14px; align-items:center; flex-wrap:wrap; }
+  header h1 { font-size:15px; margin:0 6px 0 0; font-weight:600; }
+  .grp { display:flex; gap:5px; align-items:center; }
+  .sep { width:1px; align-self:stretch; background:#4a4e70; }
+  .spacer { flex:1; }
+  button, select, input[type=number], input[type=text] { background:#3a3f5c; color:#eef; border:1px solid #555a7a; padding:3px 8px; border-radius:3px; font:inherit; }
+  button:hover:not(:disabled) { background:#4a5078; cursor:pointer; }
+  button:disabled { opacity:.45; cursor:default; }
+  button.on { background:#6a73c8; }
+  button.primary { background:#3f7a4a; border-color:#5aa468; } button.primary:hover:not(:disabled) { background:#4f9a5c; }
+  main { flex:1; display:flex; min-height:0; }
+  #mapcol { flex:1; display:flex; flex-direction:column; min-width:0; }
+  .tools { padding:4px 10px; background:#222538; display:flex; gap:6px 12px; align-items:center; flex-wrap:wrap; border-bottom:1px solid #333a58; }
+  .tools label { display:flex; align-items:center; gap:3px; cursor:pointer; }
+  #mapwrap { flex:1; overflow:auto; background:#10111a; display:flex; padding:12px; }
+  #stack { position:relative; flex:none; margin:auto; box-shadow:0 0 0 1px #3a3f5c, 0 4px 24px rgba(0,0,0,.5); }
+  canvas { image-rendering:pixelated; display:block; }
+  #ov { position:absolute; left:0; top:0; cursor:crosshair; }
+  #mapcol.world > #maptools, #mapcol.world > #mapwrap { display:none; }
+  #worldwrap { flex:1; position:relative; overflow:hidden; background:#10111a; min-height:0; }
+  #wv { position:absolute; left:0; top:0; width:100%; height:100%; cursor:grab; image-rendering:auto; background:#10111a; }
+  .lg { display:inline-block; width:18px; height:0; border-top:2px solid; vertical-align:middle; margin-right:3px; } .lg.dash { border-top-style:dashed; }
+  #side { width:380px; min-width:300px; display:flex; flex-direction:column; background:#20233a; }
+  #splitter { flex:none; width:6px; cursor:col-resize; background:#2a2d44; border-left:1px solid #444; border-right:1px solid #333a58; touch-action:none; }
+  #splitter:hover, #splitter.drag { background:#4a5090; } body.resizing { cursor:col-resize; user-select:none; }
+  #tabs { display:flex; flex-wrap:wrap; border-bottom:1px solid #333a58; }
+  #tabs button { flex:1 1 auto; border-radius:0; border:0; border-bottom:2px solid transparent; background:none; padding:6px 2px; white-space:nowrap; font-size:12px; }
+  #tabs button.on { border-bottom-color:#7cf; background:#2a2f4c; }
+  .pane { display:none; flex:1; overflow:auto; padding:6px 8px; } .pane.on { display:block; }
+  table { border-collapse:collapse; width:100%; font-size:12px; }
+  th, td { padding:1px 4px; border-bottom:1px solid #333a58; text-align:left; }
+  tbody tr { cursor:pointer; } tr.sel { background:#3d4580; }
+  .hint { color:#99a; font-size:12px; margin:4px 0; }
+  h4 { margin:8px 0 3px; font-size:13px; color:#cde; }
+  .fld { display:flex; align-items:baseline; gap:6px; margin:2px 0; } .fld label { width:104px; flex:none; color:#aab; } .fld .v { font-family:monospace; min-width:0; overflow-wrap:anywhere; }
+  .props { border:1px solid #333a58; background:#1a1d2e; padding:4px 8px; margin:4px 0 8px; border-radius:3px; }
+  .props h4 { margin:2px 0 4px; } .props .acts { margin-top:5px; display:flex; gap:5px; flex-wrap:wrap; }
+  #footer { display:flex; align-items:center; background:#272a3d; padding:0 10px; gap:14px; }
+  #copyright { color:#99a; font-size:12px; padding-right:12px; border-right:1px solid #4a4e70; }
+  #status { flex:1; padding:4px 0; font-family:monospace; min-height:1.3em; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .bad { color:#f66; } .good { color:#7d9; } .warn { color:#fc6; }
+  #welcome { position:fixed; inset:0; background:rgba(16,17,26,.96); z-index:10; display:flex; align-items:center; justify-content:center; }
+  #welcome .box { max-width:560px; padding:24px 32px; background:#272a3d; border:1px solid #555a7a; border-radius:8px; text-align:center; cursor:pointer; }
+  #welcome.drag .box { border-color:#7cf; background:#2c3350; }
+  #welcome h2 { margin:0 0 8px; } #welcome p { color:#aab; line-height:1.5; }
+  #palette { border:1px solid #3a3f5c; margin-top:4px; }
+  #scView { font:12px/1.35 monospace; white-space:pre; overflow-x:auto; }
+  #scView div:hover { background:#2c3350; } .lab { color:#fc6; } .nat { color:#7cf; cursor:help; } .call { color:#7d9; cursor:pointer; text-decoration:underline; }
+  .op { color:#dde; } .jmp { color:#f9a; } a.lnk { color:#7cf; cursor:pointer; text-decoration:underline; }
+  dl { display:grid; grid-template-columns:auto 1fr; gap:2px 10px; margin:4px 0; } dt { color:#aab; } dd { margin:0; font-family:monospace; }
+  .tx-preview { background:#2a0000; border:2px solid #e44; border-radius:3px; padding:6px 8px; margin-top:4px; font:13px/1.5 monospace; white-space:pre-wrap; min-height:2em; }
+  .tx-preview .ctl { color:#fc6; font-size:11px; }
+  #txList { max-height:36vh; overflow:auto; border:1px solid #333a58; margin:4px 0; }
+  #txList td:first-child { white-space:nowrap; color:#99a; } #txList td:last-child { text-align:right; color:#99a; }
+  #txEdit { width:100%; box-sizing:border-box; background:#161828; color:#eef; border:1px solid #333a58; font:13px monospace; margin-top:4px; }
+  #mapcol.song > #maptools, #mapcol.song > #mapwrap { display:none; }
+  #songwrap { flex:1; position:relative; overflow:hidden; background:#10111a; min-height:0; }
+  #sv { position:absolute; left:0; top:0; width:100%; height:100%; cursor:grab; image-rendering:auto; }
+  input.num { width:5.6em; } .boxfld { display:grid; grid-template-columns:repeat(3,1fr); gap:3px 6px; margin:3px 0; } .boxfld label { color:#aab; } .boxfld input.num { width:4.4em; }
+  button.danger { background:#7a3f3f; border-color:#a45a5a; } button.danger:hover:not(:disabled) { background:#9a4f4f; }
+  #p-room .acts { display:flex; gap:5px; flex-wrap:wrap; margin:5px 0; }
+  .pb { display:flex; gap:6px; padding:3px 4px; border-bottom:1px solid #333a58; cursor:pointer; } .pb:hover { background:#2c3350; }
+  .pb .sev { flex:none; width:4.6em; font-weight:600; } .pb.error .sev { color:#f66; } .pb.warning .sev { color:#fc6; } .pb.note .sev { color:#99a; } .pb.note { color:#99a; }
+  #tabs button .badge { background:#a33; color:#fff; border-radius:8px; padding:0 5px; margin-left:3px; font-size:11px; } #tabs button .badge.w { background:#a80; }
+  #help { position:fixed; inset:0; z-index:20; background:rgba(10,11,18,.88); display:flex; align-items:center; justify-content:center; }
+  #help .win { width:min(860px,94vw); height:min(82vh,760px); background:#252840; border:1px solid #555a7a; border-radius:8px; display:flex; flex-direction:column; }
+  #help .hd { display:flex; gap:8px; align-items:center; padding:8px 12px; border-bottom:1px solid #444; } #help .hd h2 { margin:0; font-size:16px; flex:1; }
+  #help .bd { display:flex; min-height:0; flex:1; } #help nav { width:170px; flex:none; border-right:1px solid #444; overflow:auto; padding:6px 0; }
+  #help nav a { display:block; padding:5px 12px; cursor:pointer; color:#cde; } #help nav a.on { background:#3d4580; }
+  #help .txt { flex:1; overflow:auto; padding:6px 16px 16px; line-height:1.5; } #help h3 { margin:14px 0 4px; color:#cde; }
+  #help .good, #help .avoid { padding:6px 10px; border-radius:4px; margin:8px 0; } #help .good { background:#16301e; border-left:3px solid #4a4; color:#cfe8d2; } #help .avoid { background:#35181a; border-left:3px solid #c44; color:#f0d0d0; }
+  #help kbd { background:#3a3f5c; border:1px solid #555a7a; border-radius:3px; padding:0 4px; font:12px monospace; }
+  #p-music details { margin-top:6px; } #p-music summary { cursor:pointer; color:#cde; font-weight:600; margin:4px 0; }
+</style>
+</head>
+<body>
+<header>
+  <h1 data-i18n="Shadowrun editor (SNES)">Shadowrun editor (SNES)</h1>
+  <div class="grp"><button id="btnLoad" data-i18n="Load ROM…">Load ROM…</button><span id="romname" class="hint"></span><input type="file" id="file" accept=".sfc,.smc,.bin" hidden></div>
+  <div class="sep"></div>
+  <div class="grp"><label><span data-i18n="Scene">Scene</span> <select id="sceneSel"></select></label><button id="prev" title="previous scene (↑)">◀</button><button id="next" title="next scene (↓)">▶</button></div>
+  <div class="sep"></div>
+  <div class="grp"><button id="btnworld" title="W: world map - how the rooms connect (exit boxes, script transitions)" data-i18n="World map">World map</button></div>
+  <div class="spacer"></div>
+  <div class="grp"><button id="btnUndo" disabled title="Undo (Ctrl+Z)">↶</button><button id="btnRedo" disabled title="Redo (Ctrl+Y)">↷</button><span id="edcount" class="hint"></span></div>
+  <div class="grp"><button id="btnHelp" title="F1" data-i18n="Help">Help</button><button id="langEn">EN</button><button id="langDe">DE</button></div>
+  <div class="grp"><button id="btnproj" data-i18n="Open project…">Open project…</button><button id="saveproj" disabled data-i18n="Save project">Save project</button><button id="saverom" class="primary" disabled data-i18n="Save ROM">Save ROM</button><input type="file" id="projfile" accept=".json,application/json" hidden></div>
+</header>
+<main>
+  <div id="mapcol">
+    <div class="tools" id="maptools">
+      <select id="roomSel" title="room"></select>
+      <div class="sep"></div>
+      <label><span data-i18n="Zoom">Zoom</span> <select id="zoom"><option value="1">1×</option><option value="2" selected>2×</option><option value="3">3×</option><option value="4">4×</option><option value="5">5×</option><option value="6">6×</option></select></label>
+      <div class="sep"></div>
+      <label><input type="checkbox" id="ly-things" checked><span data-i18n="things">things</span></label>
+      <label><input type="checkbox" id="ly-names" checked><span data-i18n="names">names</span></label>
+      <label><input type="checkbox" id="ly-exits" checked><span data-i18n="exits">exits</span></label>
+      <label><input type="checkbox" id="ly-entrances" checked><span data-i18n="entrances">entrances</span></label>
+      <label><input type="checkbox" id="ly-triggers" checked><span data-i18n="triggers">triggers</span></label>
+      <label><input type="checkbox" id="ly-waypoints"><span data-i18n="waypoints">waypoints</span></label>
+      <label><input type="checkbox" id="ly-solid"><span data-i18n="solid boxes">solid boxes</span></label>
+      <label title="line-of-sight blockers"><input type="checkbox" id="ly-sight"><span data-i18n="sight blockers">sight blockers</span></label>
+      <label title="grid"><input type="checkbox" id="ly-grid"><span data-i18n="grid">grid</span></label>
+      <select id="gridType" title="grid type">
+        <option value="iso16" data-i18n="iso 16 (cell edges)">iso 16 (cell edges)</option>
+        <option value="iso32" data-i18n="iso 32">iso 32</option>
+        <option value="cell" data-i18n="cells 32×16 (4×2 tiles)">cells 32×16 (4×2 tiles)</option>
+        <option value="tile8" data-i18n="tiles 8×8">tiles 8×8</option>
+      </select>
+      <label title="height of the grid plane (floor = 64)"><span>z</span> <input type="number" id="gridZ" value="64" min="0" max="400" step="8" style="width:56px"></label>
+    </div>
+    <div id="mapwrap"><div id="stack"><canvas id="view" width="768" height="512"></canvas><canvas id="ov" width="768" height="512"></canvas></div></div>
+    <div class="tools" id="worldtools" hidden>
+      <label title="exit boxes (verified)"><input type="checkbox" id="wl-exit" checked><span class="lg" style="border-color:#38e070"></span><span data-i18n="exits">exits</span></label>
+      <label title="goto_entrance / request_transition / warp_special with a constant entrance (inferred)"><input type="checkbox" id="wl-script" checked><span class="lg dash" style="border-color:#ff4fd8"></span><span data-i18n="script links">script links</span></label>
+      <div class="sep"></div>
+      <label><input type="checkbox" id="wl-only"> <span data-i18n="only selected">only selected</span></label>
+      <label><input type="checkbox" id="wl-thumbs" checked><span data-i18n="thumbnails">thumbnails</span></label>
+      <label><input type="checkbox" id="wl-labels" checked><span data-i18n="scene numbers">scene numbers</span></label>
+      <div class="sep"></div>
+      <button id="wl-fit" title="F" data-i18n="Fit">Fit</button>
+      <span class="hint" id="wl-stat"></span>
+    </div>
+    <div class="tools" id="songtools" hidden>
+      <b id="svTitle"></b><div class="sep"></div>
+      <span class="hint" data-i18n="tracks">tracks</span><span id="svTracks" class="grp"></span><div class="sep"></div>
+      <button id="svPlay" data-i18n="Play this song">Play this song</button><button id="svFit" data-i18n="Fit">Fit</button>
+      <span class="hint" data-i18n="wheel = scroll, Ctrl + wheel = zoom, drag = pan; the white line is the estimated play position">wheel = scroll, Ctrl + wheel = zoom, drag = pan; the white line is the estimated play position</span>
+    </div>
+    <div id="songwrap" hidden><canvas id="sv" width="800" height="400"></canvas></div>
+    <div id="worldwrap" hidden><canvas id="wv" width="800" height="600"></canvas></div>
+  </div>
+  <div id="splitter" title="drag: resize the side panel · double-click: default / wide"></div>
+  <div id="side">
+    <div id="tabs"><button data-tab="room" class="on" data-i18n="Objects">Objects</button><button data-tab="scripts" data-i18n="Scripts">Scripts</button><button data-tab="text" data-i18n="Text">Text</button><button data-tab="music" data-i18n="Music">Music</button><button data-tab="tiles" data-i18n="Tiles">Tiles</button><button data-tab="scenes" data-i18n="Scenes">Scenes</button><button data-tab="problems" data-i18n="Problems">Problems</button><button data-tab="info" data-i18n="Info">Info</button></div>
+    <div class="pane on" id="p-room"><div id="props"></div><div id="roomInfo"></div></div>
+    <div class="pane" id="p-world"><div id="worldInfo"></div></div>
+    <div class="pane" id="p-scenes">
+      <input type="text" id="filter" placeholder="Filter" style="width:100%;box-sizing:border-box;margin-bottom:4px">
+      <table><thead><tr><th>#</th><th>ROM</th><th data-i18n="shape set">shape set</th><th data-i18n="rooms">rooms</th><th data-i18n="size">size</th></tr></thead><tbody id="sceneList"></tbody></table>
+    </div>
+    <div class="pane" id="p-scripts">
+      <div class="grp" style="margin-bottom:4px"><button id="scBack" title="back">◀</button>
+        <input type="text" id="scId" size="5" value="0" title="script id 0-936"><button id="scGo">Go</button>
+        <button id="scPrev">−</button><button id="scNext">+</button><span id="scHead" class="hint"></span></div>
+      <div id="scDoc" class="hint" style="min-height:3.2em"></div>
+      <div id="scView"></div>
+    </div>
+    <div class="pane" id="p-text">
+      <div class="grp"><select id="txGroup"></select><input type="text" id="txFilter" placeholder="Filter" size="14"><span id="txCount" class="hint"></span></div>
+      <div id="txList"></div>
+      <div id="txDetail"><p class="hint" data-i18n="Pick a string. Edits are encoded with the original Huffman tree and must fit the old slot (strings are packed back to back).">Pick a string. Edits are encoded with the original Huffman tree and must fit the old slot (strings are packed back to back).</p></div>
+      <div class="grp" style="margin-top:6px"><span id="txEdits" class="hint"></span></div>
+    </div>
+    <div class="pane" id="p-tiles">
+      <div class="grp" style="flex-wrap:wrap">
+        <select id="tiSet"><option value="scene" data-i18n="tiles of this scene">tiles of this scene</option><option value="map" data-i18n="all map tiles (6144)">all map tiles (6144)</option></select>
+        <select id="tiMode"><option value="grid" data-i18n="grid view">grid view</option><option value="list" data-i18n="list view">list view</option></select>
+        <select id="tiPal"></select><select id="tiBank"></select>
+        <select id="tiScale"><option>1</option><option selected>2</option><option>3</option><option>4</option></select><span id="tiProgress" class="hint"></span>
+      </div>
+      <div id="tiDetail" class="hint" style="margin:6px 0;min-height:100px"></div>
+      <div id="tiView" style="overflow:auto"></div>
+    </div>
+    <div class="pane" id="p-music">
+      <div class="grp"><button id="muStop" data-i18n="Stop music">Stop music</button><button id="muRestart" data-i18n="Restart sound engine">Restart sound engine</button>
+        <label><span data-i18n="Volume">Volume</span> <input type="range" id="muVol" min="0" max="100" value="70"></label></div>
+      <canvas id="muScope" width="340" height="70" style="width:100%;margin-top:4px;border:1px solid #333a58"></canvas>
+      <p class="hint" data-i18n="The game's own sound driver runs on an SPC700 + DSP emulation in this page, loaded from your ROM. Click a song or an effect to play it. Effects only sound after a song has been started once (the driver needs it).">The game's own sound driver runs on an SPC700 + DSP emulation in this page, loaded from your ROM. Click a song or an effect to play it. Effects only sound after a song has been started once (the driver needs it).</p>
+      <h4 data-i18n="Songs">Songs</h4>
+      <div class="hint" data-i18n="The piano roll of the selected song is shown in the main area while this tab is open.">The piano roll of the selected song is shown in the main area while this tab is open.</div>
+      <table><thead><tr><th>#</th><th data-i18n="size">size</th><th data-i18n="used in scenes">used in scenes</th><th></th></tr></thead><tbody id="muSongs"></tbody></table>
+      <details open><summary data-i18n="Sound effects">Sound effects</summary>
+      <div style="max-height:34vh;overflow:auto;border:1px solid #333a58"><table><thead><tr><th>#</th><th>id</th><th data-i18n="sound set">sound set</th><th></th></tr></thead><tbody id="muSfx"></tbody></table></div></details>
+      <details><summary data-i18n="Samples">Samples</summary>
+      <div class="grp"><select id="svMem"></select></div>
+      <div style="max-height:40vh;overflow:auto;border:1px solid #333a58;margin-top:4px"><table><thead><tr><th>#</th><th>ARAM</th><th data-i18n="length">length</th><th>loop</th><th></th><th></th></tr></thead><tbody id="muSamples"></tbody></table></div></details>
+      <details><summary data-i18n="Instruments">Instruments</summary>
+      <div class="grp"><span class="hint" data-i18n="pitch">pitch</span><select id="svPitch"></select></div>
+      <div style="max-height:40vh;overflow:auto;border:1px solid #333a58;margin-top:4px"><table><thead><tr><th>#</th><th data-i18n="sample">sample</th><th>ADSR / GAIN</th><th>flags</th><th></th></tr></thead><tbody id="muInst"></tbody></table></div></details>
+    </div>
+    <div class="pane" id="p-problems"><div id="problemsBox"></div></div>
+    <div class="pane" id="p-info">
+      <p class="hint" data-i18n="View only for now: scenes are rendered from your ROM exactly like the game builds them. Click an exit to follow it.">View only for now: scenes are rendered from your ROM exactly like the game builds them. Click an exit to follow it.</p>
+      <dl id="info"></dl>
+      <h4 data-i18n="BG palettes of this scene">BG palettes of this scene</h4>
+      <canvas id="palette" width="256" height="128"></canvas>
+    </div>
+  </div>
+</main>
+<div id="footer"><div id="copyright" data-i18n="unofficial fan tool, bring your own ROM">unofficial fan tool, bring your own ROM</div><div id="status"></div></div>
+<div id="help" hidden></div>
+<div id="welcome"><div class="box">
+  <h2 data-i18n="Choose your own ROM">Choose your own ROM</h2>
+  <p data-i18n="Shadowrun (SNES, Germany), 1 048 576 bytes. Everything is decoded here in the browser; nothing is uploaded and no game data is part of this page.">Shadowrun (SNES, Germany), 1 048 576 bytes. Everything is decoded here in the browser; nothing is uploaded and no game data is part of this page.</p>
+  <p data-i18n="Drop the .sfc / .smc file here or click to choose it.">Drop the .sfc / .smc file here or click to choose it.</p>
+  <p id="welcomeErr" class="bad"></p>
+</div></div>
+<script src="i18n.js"></script>
+<script src="codec.js"></script>
+<script src="rom.js"></script>
+<script src="scene.js"></script>
+<script src="rooms.js"></script>
+<script src="natives.js"></script>
+<script src="scripts.js"></script>
+<script src="text.js"></script>
+<script src="edits.js"></script>
+<script src="build.js"></script>
+<script src="texttab.js"></script>
+<script src="spc.js"></script>
+<script src="audio.js"></script>
+<script src="song.js"></script>
+<script src="songview.js"></script>
+<script src="musictab.js"></script>
+<script src="tilestab.js"></script>
+<script src="worldmap.js"></script>
+<script src="worldtab.js"></script>
+<script src="problems.js"></script>
+<script src="help.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

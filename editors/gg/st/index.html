@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Sylvan Tale map editor (Game Gear)</title>
+<meta name="description" content="Browser-based map, object and exit editor for Sylvan Tale (Game Gear). Unofficial fan tool, bring your own ROM.">
+<style>
+  :root { color-scheme: dark; }
+  [hidden] { display:none !important; }
+  body { margin:0; font:13px system-ui, sans-serif; background:#1b1d2a; color:#dde; display:flex; flex-direction:column; height:100vh; }
+  header { padding:6px 10px; background:#272a3d; display:flex; gap:8px 14px; align-items:center; flex-wrap:wrap; }
+  header h1 { font-size:15px; margin:0 6px 0 0; font-weight:600; }
+  .grp { display:flex; gap:5px; align-items:center; }
+  .sep { width:1px; align-self:stretch; background:#4a4e70; }
+  .spacer { flex:1; }
+  button, select, input[type=number], input[type=text] { background:#3a3f5c; color:#eef; border:1px solid #555a7a; padding:3px 8px; border-radius:3px; font:inherit; }
+  button:hover:not(:disabled) { background:#4a5078; cursor:pointer; }
+  button:disabled { opacity:.45; cursor:default; }
+  button.on { background:#6a73c8; }
+  button.primary { background:#3f7a4a; border-color:#5aa468; } button.primary:hover:not(:disabled) { background:#4f9a5c; }
+  main { flex:1; display:flex; min-height:0; }
+  #mapcol { flex:1; display:flex; flex-direction:column; min-width:0; }
+  .tools { padding:4px 10px; background:#222538; display:flex; gap:8px 12px; align-items:center; flex-wrap:wrap; border-bottom:1px solid #333a58; }
+  #mapwrap { flex:1; overflow:auto; background:#10111a; display:flex; padding:12px; }
+  #stack { position:relative; flex:none; margin:auto; box-shadow:0 0 0 1px #3a3f5c, 0 4px 24px rgba(0,0,0,.5); }
+  canvas { image-rendering:pixelated; display:block; }
+  #ov { position:absolute; left:0; top:0; cursor:crosshair; }
+  #side { width:380px; min-width:300px; display:flex; flex-direction:column; background:#20233a; }
+  #splitter { flex:none; width:6px; cursor:col-resize; background:#2a2d44; border-left:1px solid #444; border-right:1px solid #333a58; touch-action:none; }
+  #splitter:hover, #splitter.drag { background:#4a5090; } body.resizing { cursor:col-resize; user-select:none; }
+  #tabs { display:flex; flex-wrap:wrap; border-bottom:1px solid #333a58; }
+  #tabs button { flex:1 1 auto; border-radius:0; border:0; border-bottom:2px solid transparent; background:none; padding:6px 2px; white-space:nowrap; font-size:12px; }
+  #tabs button.on { border-bottom-color:#7cf; background:#2a2f4c; }
+  .pane { display:none; flex:1; overflow:auto; padding:6px 8px; } .pane.on { display:block; }
+  .pane.cols.on { display:flex; flex-direction:column; overflow:hidden; } .pane.cols .head { flex:none; } .pane.cols .body { flex:1; overflow:auto; min-height:0; }
+  .pane.cols .blist { flex:none; max-height:30%; overflow-y:auto; overflow-x:hidden; border:1px solid #333a58; margin-bottom:4px; resize:vertical; }
+  .navbtn { padding:1px 7px; } #p-script .blist table { table-layout:fixed; } #p-script .blist th:first-child { width:52px; } #p-script .blist th:last-child { width:30%; } #p-script .blist td { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; } #p-script .blist tr.sel td { background:#3a4070; }
+  table.sops tr.editrow > td { background:#1a1d2e; border:1px solid #4a5090; padding:4px 6px; } #p-code details summary { cursor:pointer; color:#aab; font-size:12px; }
+  #p-code .xref { font-size:12px; margin:2px 0 4px; } #p-code .xref a { margin-right:4px; }
+  #palette { border:1px solid #3a3f5c; cursor:pointer; }
+  table { border-collapse:collapse; width:100%; font-size:12px; }
+  th, td { padding:1px 3px; border-bottom:1px solid #333a58; text-align:left; }
+  #p-music .msglist { max-height:260px; overflow:auto; border:1px solid #333a58; } #p-music .msglist td { padding:1px 4px; } #p-music .msglist button { padding:0 6px; }
+  #p-script .msglist { max-height:200px; overflow:auto; border:1px solid #333a58; } #p-script .msglist td { white-space:nowrap; overflow:hidden; max-width:230px; text-overflow:ellipsis; }
+  table.sops td { font:12px monospace; vertical-align:top; padding:1px 4px; } table.sops td.b { color:#889; } table.sops tr.tgt td.a { color:#fc6; font-weight:bold; } table.sops tr.flash td { background:#4a5090; }
+  .msgq { color:#9c9; margin:0 0 2px 76px; font:12px monospace; white-space:pre-wrap; }
+  tr.sel { background:#3d4580; } tbody tr { cursor:pointer; }
+  .fld { display:flex; align-items:center; gap:6px; margin:3px 0; } .fld label { width:100px; flex:none; color:#aab; }
+  .fld input[type=number] { width:80px; } .fld select { flex:1; min-width:0; }
+  .hint { color:#99a; font-size:12px; margin:4px 0; }
+  h4 { margin:8px 0 3px; font-size:13px; color:#cde; }
+  #footer { display:flex; align-items:center; background:#272a3d; padding:0 10px; gap:14px; }
+  #status { flex:1; padding:4px 0; font-family:monospace; min-height:1.3em; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  #fit { font-family:monospace; } .bad { color:#f66; } .good { color:#7d9; } .warn { color:#fc6; }
+  #welcome { position:fixed; inset:0; background:rgba(16,17,26,.96); z-index:10; display:flex; align-items:center; justify-content:center; }
+  #welcome .box { max-width:560px; padding:24px 32px; background:#272a3d; border:1px solid #555a7a; border-radius:8px; text-align:center; }
+  #welcome.drag .box { border-color:#7cf; background:#2c3350; }
+  #welcome h2 { margin:0 0 8px; } #welcome p { color:#aab; line-height:1.5; }
+  .gal { display:flex; flex-wrap:wrap; gap:3px; margin:4px 0; } .gal .cell { width:34px; height:34px; display:flex; align-items:center; justify-content:center; background:#10111a; border:1px solid #3a3f5c; cursor:pointer; } .gal .cell.on { border-color:#fff; background:#2a2f4c; }
+  .gal .cell { position:relative; } .gal .cell .st { position:absolute; right:1px; bottom:0; font:9px monospace; color:#fc6; background:rgba(0,0,0,.6); padding:0 1px; pointer-events:none; }
+  .typeinfo { border:1px solid #333a58; background:#1a1d2e; padding:2px 6px; margin:6px 0; } .typeinfo .fld label { width:130px; } .typeinfo .hint.chg { color:#fc6; }
+  .statfld.flash { background:#4a5090; } #p-tweak .tw { border-bottom:1px solid #2a2f48; padding:3px 0; } #p-tweak .tw.flash { background:#4a5090; } #p-tweak .tw .fld label { width:150px; }
+  #p-code table.code { font:11px monospace; width:auto; } #p-code table.code td { padding:0 3px; white-space:nowrap; vertical-align:top; } #p-code td.l { color:#7cf; } #p-code td.a, #p-code td.b { color:#778; }
+  #p-code tr.end td { border-bottom:1px solid #2a2f48; } #p-code tr.gap td { color:#667; font-style:italic; } #p-code tr.mark td { background:#4a3a10; cursor:pointer; } #p-code tr.entry td { outline:1px solid #7cf; } #p-code tr.focus td { background:#3a4070; } #p-code td.m { color:#fc6; font:10px sans-serif; } #p-code #codego { flex:1; min-width:0; } #p-code .codequick a { margin-right:2px; }
+  #p-tweak .hint.chg { color:#fc6; } #p-tweak .hint.where { font-size:11px; color:#778; } #p-tweak .bad { color:#f88; } #p-tweak table.droptab td { padding:1px 4px; } #p-tweak table.droptab input { width:60px; } #p-tweak button.small { font-size:11px; padding:1px 6px; } td.stat { font:11px monospace; color:#fc6; white-space:nowrap; }
+  #p-text textarea { width:100%; box-sizing:border-box; height:130px; background:#10111a; color:#eef; border:1px solid #555a7a; font:12px monospace; }
+  #p-text .msglist { max-height:220px; overflow:auto; border:1px solid #333a58; } #p-text .msglist table td { white-space:nowrap; overflow:hidden; max-width:230px; text-overflow:ellipsis; }
+  #p-text .box { display:inline-block; margin:2px 6px 2px 0; border:2px solid #7a80b0; background:#0c0c18; image-rendering:pixelated; } #p-text .mod { color:#fc6; }
+  .sw { display:inline-block; width:14px; height:14px; border:1px solid #000; vertical-align:middle; }
+  #worldwrap { flex:1; position:relative; overflow:hidden; background:#10111a; }
+  #world { display:block; width:100%; height:100%; cursor:grab; } #world.pan { cursor:grabbing; }
+  #wtip { position:absolute; pointer-events:none; display:none; background:rgba(39,42,61,.96); border:1px solid #555a7a; border-radius:4px; padding:4px 7px; font-size:12px; max-width:380px; white-space:pre-line; z-index:2; }
+  .lg { display:inline-block; width:18px; height:0; border-top:2px solid; vertical-align:middle; margin-right:3px; } .lg.dash { border-top-style:dashed; }
+  .conn { margin:1px 0; } .conn a { color:#9cf; } .conn .k { color:#99a; display:inline-block; min-width:84px; }
+  #probs { font-family:monospace; cursor:pointer; white-space:nowrap; } #probs:hover { text-decoration:underline; }
+  #tabs .badge { display:inline-block; min-width:14px; margin-left:3px; padding:0 3px; border-radius:7px; font-size:11px; background:#a33; color:#fff; } #tabs .badge.warn { background:#a80; color:#000; } #tabs .badge:empty { display:none; }
+  .prob { display:flex; gap:6px; margin:2px 0; align-items:baseline; } .prob .ic { flex:none; width:14px; text-align:center; } .prob a { color:#cde; text-decoration:none; } .prob a:hover { text-decoration:underline; color:#fff; }
+  .prob.error .ic { color:#f66; } .prob.warn .ic { color:#fc6; } .prob.info .ic { color:#8ac; } #p-prob details { margin-top:8px; } #p-prob summary { cursor:pointer; color:#aab; } #p-prob details .prob a { color:#99a; }
+  #copyright { color:#99a; font-size:12px; padding-right:12px; border-right:1px solid #4a4e70; }
+  #help { position:fixed; inset:0; background:rgba(8,9,16,.72); display:flex; align-items:center; justify-content:center; z-index:50; }
+  #help[hidden] { display:none; }
+  #help .win { width:min(1000px, 94vw); height:min(760px, 90vh); background:#20233a; border:1px solid #555a7a; border-radius:6px; display:flex; flex-direction:column; box-shadow:0 8px 40px rgba(0,0,0,.6); }
+  #help .bar { display:flex; gap:8px; align-items:center; padding:8px 10px; border-bottom:1px solid #333a58; } #help .bar h2 { margin:0; font-size:16px; flex:none; }
+  #help .bar input { flex:1; min-width:0; } #help .cols { flex:1; display:flex; min-height:0; }
+  #help nav { width:230px; flex:none; overflow:auto; border-right:1px solid #333a58; padding:6px 0; } #help nav a { display:block; padding:3px 12px; color:#bcd; text-decoration:none; font-size:13px; }
+  #help nav a:hover { background:#2a2f4c; } #help nav a.on { background:#3a4070; color:#fff; } #help nav a.here::after { content:' ●'; color:#7cf; font-size:10px; }
+  #help .content { flex:1; overflow:auto; padding:4px 18px 18px; line-height:1.45; font-size:13.5px; } #help .content h3 { margin:14px 0 6px; color:#cde; font-size:15px; border-bottom:1px solid #333a58; padding-bottom:3px; }
+  #help .content code { background:#10111a; padding:0 3px; border-radius:3px; } #help .content a { color:#9cf; }
+  #help .do, #help .avoid { margin:6px 0; padding:4px 10px; border-left:3px solid; border-radius:3px; } #help .do { border-color:#5aa468; background:#1d2a24; } #help .avoid { border-color:#c66; background:#2d1f24; }
+  #help .do ul, #help .avoid ul { margin:3px 0 3px 18px; padding:0; } #help table.keys td { padding:2px 8px 2px 0; vertical-align:top; } #help table.keys td:first-child { white-space:nowrap; color:#fc6; }
+  #help .none { color:#99a; padding:12px 0; } #tabs button.helpq { flex:0 0 auto; padding:6px 7px; color:#9cf; font-weight:bold; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Sylvan Tale map editor</h1>
+  <div class="grp"><button id="btnrom">Load ROM…</button><span id="romname" class="hint"></span></div>
+  <div class="sep"></div>
+  <div class="grp"><label>Area <select id="areasel"></select></label><button id="prev" title="previous area">◀</button><button id="next" title="next area">▶</button></div>
+  <div class="sep"></div>
+  <div class="grp"><button id="btnworld" title="W: world map - how the areas connect (exits, doors, warps, script warps)">World map</button></div>
+  <div class="sep"></div>
+  <div class="grp"><button id="undo" disabled>Undo</button><button id="redo" disabled>Redo</button></div>
+  <div class="spacer"></div>
+  <div class="grp"><button id="btnhelp" title="F1 or ?: help, good practice and what to avoid">Help</button></div>
+  <div class="grp"><button id="btnproj">Open project…</button><button id="saveproj" disabled>Save project</button><button id="saverom" class="primary" disabled>Save ROM</button></div>
+</header>
+<main>
+  <div id="mapcol">
+    <div class="tools">
+      <div class="grp" id="toolbtns">
+        <button data-tool="paint" class="on" title="B: paint cells (right click = pick)">Paint</button>
+        <button data-tool="fill" title="G: flood fill">Fill</button>
+        <button data-tool="pick" title="I: pick a cell">Pick</button>
+        <button data-tool="move" title="V: select and drag objects / hero entries">Select</button>
+        <button data-tool="add" title="A: place a new object">Add object</button>
+      </div>
+      <div class="sep"></div>
+      <div class="grp"><label>Zoom <select id="zoom"><option value="1">1×</option><option value="2" selected>2×</option><option value="3">3×</option><option value="4">4×</option></select></label></div>
+      <label><input type="checkbox" id="chkgrid"> grid</label>
+      <label><input type="checkbox" id="chkobj" checked> objects</label>
+      <label><input type="checkbox" id="chkspr" checked> sprites</label>
+      <label><input type="checkbox" id="chkent" checked> hero entries</label>
+      <label><input type="checkbox" id="chkid"> cell ids</label>
+      <label title="solid pixels of every cell from the metatile's collision class (property byte)"><input type="checkbox" id="chkcol"> collision</label>
+    </div>
+    <div id="mapwrap"><div id="stack"><canvas id="map"></canvas><canvas id="ov"></canvas></div></div>
+    <div class="tools" id="worldtools" hidden>
+      <label title="edge exits (types 1-4)"><input type="checkbox" id="wexit" checked><span class="lg" style="border-color:#5ce"></span>exits</label>
+      <label title="doors (type 6) and warp objects (types 14, 37, 68)"><input type="checkbox" id="wdoor" checked><span class="lg" style="border-color:#79f"></span>doors / warps</label>
+      <label title="WARP / WARPWALK ops of event scripts, drawn from the areas whose objects start the script"><input type="checkbox" id="wscript" checked><span class="lg dash" style="border-color:#c8f"></span>script warps</label>
+      <label title="records of the alternate object lists that replace the default one when an event flag is set"><input type="checkbox" id="wcond" checked><span class="lg dash" style="border-color:#fc6"></span>event-flag lists</label>
+      <div class="sep"></div>
+      <label title="draw only the connections of the selected / hovered area"><input type="checkbox" id="wonly"> only selected</label>
+      <label title="tint the areas that no connection reaches from area 0 (they are entered by game code, e.g. cutscenes, or not at all)"><input type="checkbox" id="wreach"> unreachable</label>
+      <div class="sep"></div>
+      <button id="wfit" title="F: show everything">Fit</button><button id="wrelayout" title="compute the arrangement again (after editing exits)">Re-layout</button>
+      <span id="wstat" class="hint"></span>
+    </div>
+    <div id="worldwrap" hidden><canvas id="world"></canvas><div id="wtip"></div></div>
+  </div>
+  <div id="splitter" title="drag: resize the side panel · double-click: default / wide"></div>
+  <div id="side">
+    <div id="tabs"><button data-pane="p-tiles" class="on">Tiles</button><button data-pane="p-obj">Objects</button><button data-pane="p-ent">Entries</button><button data-pane="p-text">Text</button><button data-pane="p-script">Scripts</button><button data-pane="p-music">Music</button><button data-pane="p-tweak" title="game tweaks: speeds, sword power, drops, life after loading">Tweaks</button><button data-pane="p-code" title="read-only disassembly of your ROM">Code</button><button data-pane="p-info">Info</button><button data-pane="p-prob" title="everything the game will trip over, with jump links">Problems<span class="badge" id="probbadge"></span></button><button class="helpq" id="tabhelp" title="help for this tab (F1)">?</button></div>
+    <div class="pane on" id="p-tiles">
+      <div class="hint">Click a metatile to use it as the brush. Right click on the map picks the cell under the cursor.</div>
+      <canvas id="palette"></canvas>
+      <div id="brushinfo" class="hint"></div>
+    </div>
+    <div class="pane" id="p-obj"></div>
+    <div class="pane" id="p-ent"></div>
+    <div class="pane" id="p-text"></div>
+    <div class="pane cols" id="p-script"></div>
+    <div class="pane" id="p-tweak"></div>
+    <div class="pane cols" id="p-code"></div>
+    <div class="pane" id="p-music"></div>
+    <div class="pane" id="p-info"></div>
+    <div class="pane" id="p-prob"></div>
+  </div>
+</main>
+<div id="footer"><div id="copyright">unofficial fan tool, bring your own ROM</div><div id="status">Load a Sylvan Tale (Game Gear, English v1.01) ROM to start.</div><div id="probs" title="click: Problems tab"></div><div id="fit"></div> <button id="fitshare" style="display:none"></button></div>
+
+<div id="welcome"><div class="box">
+  <h2>Sylvan Tale map editor</h2>
+  <p>Edit the maps, objects and exits of <b>Sylvan Tale</b> (Game Gear, English v1.01 patch).<br>
+  Everything is decoded in your browser from <b>your own ROM</b>; nothing from the game is included in this tool and nothing is uploaded.</p>
+  <p><button id="welcomeload" class="primary">Choose ROM…</button></p>
+  <p class="hint">…or drop the .gg file here. Expected: 524 288 bytes, CRC32 016E83E0.</p>
+  <p><a href="#" id="welcomehelp">How to use this editor, good practice and what to avoid</a> (F1)</p>
+  <p id="welcomemsg" class="bad"></p>
+</div></div>
+<div id="help" hidden><div class="win" role="dialog" aria-label="Help">
+  <div class="bar"><h2>Help</h2><input type="search" id="helpq" placeholder="search the help…"><button id="helpclose" title="Esc">Close</button></div>
+  <div class="cols"><nav id="helpnav"></nav><div class="content" id="helpbody"></div></div>
+</div></div>
+<input type="file" id="romfile" accept=".gg,.bin,.rom" hidden>
+<input type="file" id="projfile" accept=".json,application/json" hidden>
+
+<script src="codec.js"></script>
+<script src="rom.js"></script>
+<script src="text.js"></script>
+<script src="scripts.js"></script>
+<script src="script_links.js"></script>
+<script src="z80dis.js"></script>
+<script src="typecode.js"></script>
+<script src="symbols.js"></script>
+<script src="tweaks.js"></script>
+<script src="code.js"></script>
+<script src="help.js"></script>
+<script src="sylvan.js"></script>
+<script src="world.js"></script>
+<script src="project.js"></script>
+<script src="problems.js"></script>
+<script src="static.js"></script>
+<script src="sprite_table.js"></script>
+<script src="sprites.js"></script>
+<script src="sound.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

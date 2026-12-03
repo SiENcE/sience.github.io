@@ -66,6 +66,35 @@
                 gap: 0.75rem;
                 align-items: center;
             }
+            .section {
+                margin-top: 0.5rem;
+                padding-top: 1.5rem;
+                border-top: 1px solid #18181b;
+                display: flex;
+                flex-direction: column;
+                gap: 1rem;
+                align-items: center;
+            }
+            .label {
+                color: #52525b;
+                font-size: 0.75rem;
+                letter-spacing: 0.2em;
+                text-transform: uppercase;
+            }
+            .editors {
+                display: grid;
+                grid-template-columns: auto auto;
+                column-gap: 1.25rem;
+                row-gap: 0.6rem;
+                text-align: left;
+            }
+            .editors .sys {
+                text-align: right;
+                color: #71717a;
+            }
+            .note {
+                color: #52525b;
+            }
             .hint {
                 margin-top: 0.5rem;
                 color: #1f1f23;
@@ -141,12 +170,6 @@
                     >
                 </div>
                 <div>
-                    <a
-                        href="/rle"
-                        ><b>RLE</b> – a fan editor for Raiden (Atari Lynx)</a
-                    >
-                </div>
-                <div>
                     <a href="/spellcast"
                         ><b>Spellcast</b> - peer-to-peer Twitter/X - decentralized, opensource, encrypted, PeerJS, WebRTC in your web browser!</a
                     >
@@ -160,6 +183,23 @@
                     <a href="/momo"
                         ><b>MoMo</b> - Die Wörterwiese - Lernspiel für Kinder der 2ten Klasse</a
                     >
+                </div>
+            </div>
+            <div class="section">
+                <div class="label">fan editors</div>
+                <div class="editors">
+                    <span class="sys">Atari Lynx</span>
+                    <span><a href="/editors/lynx/rle"><b>Raiden</b></a> <span class="note">(RLE)</span></span>
+                    <span class="sys">DOS</span>
+                    <span><a href="/editors/dos/br1"><b>Buck Rogers</b></a></span>
+                    <span class="sys">Game Boy Color</span>
+                    <span><a href="/editors/gbc/dqw3"><b>Dragon Warrior III</b></a></span>
+                    <span class="sys">Game Gear</span>
+                    <span><a href="/editors/gg/st"><b>Sylvan Tale</b></a> <span class="note">(map editor)</span></span>
+                    <span class="sys">Genesis / Mega Drive</span>
+                    <span><a href="/editors/md/br1"><b>Buck Rogers</b></a> · <a href="/editors/md/shadowrun"><b>Shadowrun</b></a></span>
+                    <span class="sys">SNES</span>
+                    <span><a href="/editors/sfc/earthbound"><b>EarthBound</b></a> · <a href="/editors/sfc/shadowrun"><b>Shadowrun</b></a></span>
                 </div>
             </div>
             <div class="hint">type a word.</div>

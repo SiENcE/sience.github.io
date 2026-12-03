@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Buck Rogers editor (DOS)</title>
+<meta name="description" content="Browser-based editor for Buck Rogers: Countdown to Doomsday (DOS, German release). Unofficial fan tool, bring your own game files.">
+<style>
+  :root { color-scheme: dark; }
+  [hidden] { display:none !important; }
+  body { margin:0; font:13px system-ui, sans-serif; background:#1b1d2a; color:#dde; display:flex; flex-direction:column; height:100vh; }
+  header { padding:6px 10px; background:#272a3d; display:flex; gap:8px 14px; align-items:center; flex-wrap:wrap; }
+  header h1 { font-size:15px; margin:0 6px 0 0; font-weight:600; }
+  .grp { display:flex; gap:5px; align-items:center; flex-wrap:wrap; }
+  .sep { width:1px; align-self:stretch; background:#4a4e70; }
+  .spacer { flex:1; }
+  button, select, input[type=number], input[type=text], input[type=search] { background:#3a3f5c; color:#eef; border:1px solid #555a7a; padding:3px 8px; border-radius:3px; font:inherit; }
+  button:hover:not(:disabled) { background:#4a5078; cursor:pointer; }
+  button:disabled, select:disabled, input:disabled { opacity:.45; cursor:default; }
+  button.on { background:#6a73c8; }
+  button.primary { background:#3f7a4a; border-color:#5aa468; } button.primary:hover:not(:disabled) { background:#4f9a5c; }
+  #tabs { display:flex; flex-wrap:wrap; background:#222538; border-bottom:1px solid #333a58; padding:0 6px; }
+  #tabs button { border-radius:0; border:0; border-bottom:2px solid transparent; background:none; padding:6px 12px; white-space:nowrap; }
+  #tabs button.on { border-bottom-color:#7cf; background:#2a2f4c; }
+  #tabs button .badge { background:#a33; color:#fff; border-radius:8px; padding:0 5px; margin-left:4px; font-size:11px; } #tabs button .badge.w { background:#a80; }
+  main { flex:1; display:flex; min-height:0; }
+  main.nolist #side { display:none; }
+  #side { width:340px; min-width:220px; display:flex; flex-direction:column; background:#20233a; border-right:1px solid #333a58; }
+  #detail { flex:1; min-width:0; display:flex; flex-direction:column; }
+  .pane { display:none; flex:1; overflow:auto; padding:6px 10px; min-height:0; } .pane.on { display:block; }
+  #side .pane { padding:6px 8px; }
+  table { border-collapse:collapse; font-size:12px; }
+  table.list { width:100%; }
+  th, td { padding:1px 5px; border-bottom:1px solid #333a58; text-align:left; vertical-align:top; }
+  th { color:#aab; font-weight:600; position:sticky; top:0; background:#20233a; }
+  table.list tbody tr { cursor:pointer; } table.list tbody tr:hover { background:#2c3350; } table.list tbody tr.sel { background:#3d4580; }
+  td.num, th.num { text-align:right; font-family:monospace; }
+  .mono { font-family:monospace; }
+  .ed { color:#fc6; }
+  .hint { color:#99a; font-size:12px; margin:4px 0; }
+  h3 { margin:6px 0 6px; font-size:15px; color:#cde; }
+  h4 { margin:10px 0 4px; font-size:13px; color:#cde; }
+  .box { border:1px solid #333a58; background:#1a1d2e; padding:6px 10px; margin:4px 0 10px; border-radius:3px; }
+  a.lnk { color:#7cf; cursor:pointer; text-decoration:underline; }
+  .bad { color:#f66; } .good { color:#7d9; } .warn { color:#fc6; }
+  #footer { display:flex; align-items:center; background:#272a3d; padding:0 10px; gap:14px; }
+  #copyright { color:#99a; font-size:12px; padding-right:12px; border-right:1px solid #4a4e70; }
+  #status { flex:1; padding:4px 0; font-family:monospace; min-height:1.3em; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  #welcome { position:fixed; inset:0; background:rgba(16,17,26,.96); z-index:10; display:flex; align-items:center; justify-content:center; }
+  #welcome .wbox { max-width:600px; padding:24px 32px; background:#272a3d; border:1px solid #555a7a; border-radius:8px; text-align:center; cursor:pointer; }
+  #welcome.drag .wbox { border-color:#7cf; background:#2c3350; }
+  #welcome h2 { margin:0 0 8px; } #welcome p { color:#aab; line-height:1.5; }
+  #welcomeErr { white-space:pre-line; text-align:left; }
+  canvas { image-rendering:pixelated; }
+  .hex { font:12px/1.35 monospace; white-space:pre; }
+  .hex .chg { color:#fc6; background:#3a3420; }
+  #gfxFrames canvas { margin:2px; border:1px solid #333a58; cursor:pointer; background:#0c0d14 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16'%3E%3Crect width='8' height='8' fill='%23181a28'/%3E%3Crect x='8' y='8' width='8' height='8' fill='%23181a28'/%3E%3C/svg%3E"); } #gfxFrames canvas.sel { border-color:#7cf; }
+  .swatches { display:flex; flex-wrap:wrap; gap:1px; margin:2px 0 6px; max-width:520px; } .swatches span { width:12px; height:12px; display:inline-block; }
+  #scView { white-space:pre; } #scView .r { padding:0 4px; } #scView .r:hover { background:#252a44; } #scView .r.hi { background:#5a4a20; }
+  #scView .lab { color:#fc6; } #scView .opn { color:#7cf; } #scView .jmp { color:#f9a; cursor:pointer; text-decoration:underline; }
+  #scView .str { color:#9d9; white-space:pre-wrap; } #scView .data { color:#778; } #scView .ref { color:#c9f; }
+  #txList td:first-child { color:#99a; }
+  .form { display:grid; grid-template-columns:minmax(150px, max-content) 1fr; gap:3px 10px; align-items:center; }
+  .form label { color:#aab; cursor:help; } .form .st { color:#778; font-size:11px; margin-left:6px; }
+  input.ed { border-color:#fc6; color:#fc6; } details.box > summary { cursor:pointer; color:#cde; }
+  .pb { display:flex; gap:8px; padding:3px 4px; border-bottom:1px solid #333a58; } .pb .sev { flex:none; width:5.2em; font-weight:600; }
+  .pb.error .sev { color:#f66; } .pb.warn .sev { color:#fc6; } .pb.info .sev { color:#99a; }
+</style>
+</head>
+<body>
+<header>
+  <h1 data-i18n="Buck Rogers editor (DOS)">Buck Rogers editor (DOS)</h1>
+  <div class="grp"><button id="btnLoad" data-i18n="Open game folder…">Open game folder…</button><span id="gamename" class="hint"></span>
+    <input type="file" id="dirpick" webkitdirectory directory multiple hidden></div>
+  <div class="sep"></div>
+  <div class="grp"><button id="btnUndo" disabled title="Undo (Ctrl+Z)">↶</button><button id="btnRedo" disabled title="Redo (Ctrl+Y)">↷</button><span id="edcount" class="hint"></span></div>
+  <div class="spacer"></div>
+  <div class="grp"><button id="btnproj" disabled data-i18n="Open project…">Open project…</button><button id="saveproj" disabled data-i18n="Save project">Save project</button><button id="savezip" class="primary" disabled data-i18n="Save changed files (ZIP)">Save changed files (ZIP)</button><input type="file" id="projfile" accept=".json,application/json" hidden></div>
+  <div class="sep"></div>
+  <div class="grp"><button id="langEn">EN</button><button id="langDe">DE</button></div>
+</header>
+<nav id="tabs">
+  <button data-tab="world" data-i18n="World">World</button>
+  <button data-tab="maps" class="on" data-i18n="Maps">Maps</button>
+  <button data-tab="scripts" data-i18n="Scripts">Scripts</button>
+  <button data-tab="text" data-i18n="Text">Text</button>
+  <button data-tab="monsters" data-i18n="Monsters">Monsters</button>
+  <button data-tab="items" data-i18n="Items">Items</button>
+  <button data-tab="exetext" data-i18n="EXE texts">EXE texts</button>
+  <button data-tab="save" data-i18n="Save games">Save games</button>
+  <button data-tab="archives" data-i18n="Archives">Archives</button>
+  <button data-tab="gfx" data-i18n="Graphics">Graphics</button>
+  <button data-tab="problems" data-i18n="Problems">Problems</button>
+  <button data-tab="info" data-i18n="Info">Info</button>
+</nav>
+<main id="main">
+  <div id="side">
+    <div class="pane on" id="l-maps"></div>
+    <div class="pane" id="l-scripts"></div>
+    <div class="pane" id="l-text"></div>
+    <div class="pane" id="l-monsters"></div>
+    <div class="pane" id="l-items"></div>
+    <div class="pane" id="l-exetext"></div>
+    <div class="pane" id="l-save"></div>
+    <div class="pane" id="l-archives"></div>
+    <div class="pane" id="l-gfx"></div>
+  </div>
+  <div id="detail">
+    <div class="pane on" id="d-maps"></div>
+    <div class="pane" id="d-world"></div>
+    <div class="pane" id="d-scripts"></div>
+    <div class="pane" id="d-text"></div>
+    <div class="pane" id="d-monsters"></div>
+    <div class="pane" id="d-items"></div>
+    <div class="pane" id="d-exetext"></div>
+    <div class="pane" id="d-save"></div>
+    <div class="pane" id="d-archives"></div>
+    <div class="pane" id="d-gfx"></div>
+    <div class="pane" id="d-problems"></div>
+    <div class="pane" id="d-info"></div>
+  </div>
+</main>
+<div id="footer"><div id="copyright" data-i18n="unofficial fan tool, bring your own game files">unofficial fan tool, bring your own game files</div><div id="status"></div></div>
+<div id="welcome"><div class="wbox">
+  <h2 data-i18n="Choose your own game folder">Choose your own game folder</h2>
+  <p data-i18n="Buck Rogers: Countdown to Doomsday (DOS, German release): the folder with START.EXE, GAME.OVR and the .DAX files. Everything is decoded here in the browser; nothing is uploaded and no game data is part of this page.">Buck Rogers: Countdown to Doomsday (DOS, German release): the folder with START.EXE, GAME.OVR and the .DAX files. Everything is decoded here in the browser; nothing is uploaded and no game data is part of this page.</p>
+  <p data-i18n="Drop the folder (or its files) here or click to choose it.">Drop the folder (or its files) here or click to choose it.</p>
+  <p id="welcomeErr" class="bad"></p>
+</div></div>
+<script src="codec.js"></script>
+<script src="data.js"></script>
+<script src="edits.js"></script>
+<script src="build.js"></script>
+<script src="gfx.js"></script>
+<script src="ecl.js"></script>
+<script src="geo.js"></script>
+<script src="records.js"></script>
+<script src="world.js"></script>
+<script src="i18n.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
