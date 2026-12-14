@@ -545,10 +545,95 @@
     return `<div class="column-calc" style="--cols:${width}" role="img" aria-label="${aria}"><span class="col-sign"></span>${head}${rows}<span class="col-sign"></span>${carries}<span class="col-line"></span><span class="col-sign"></span>${result}</div>`;
   }
 
+  /*
+   * Preschool games: Zähl mit Momo (tap every thing once), Auf einen Blick
+   * (dots shown briefly) and Wo ist Momo? (auf, unter, neben …). Number cards
+   * carry a digit and, on the first levels, as many dots.
+   */
+  const PRESCHOOL = ["tapcount", "glance", "where"];
+  function preschoolCards(q) {
+    const dots = (n) => `<span class="pre-dots" aria-hidden="true">${'<span class="pre-dot"></span>'.repeat(n)}</span>`;
+    return `<div class="answer-choices pre-cards">${q.choices.map((value) => `<button class="letter-button number-button pre-number" data-answer="${value}" aria-label="${value}"><span class="pre-digit">${value}</span>${q.dots ? dots(Number(value)) : ""}</button>`).join("")}</div>`;
+  }
+  function glancePattern(q) {
+    const dot = (i, style = "") => `<span class="g-dot" data-dot="${i}"${style}></span>`;
+    if (q.show === "dice")
+      return `<span class="die big-die">${Array.from({ length: 9 }, (_, cell) => {
+        const at = PIPS[q.number].indexOf(cell);
+        return at < 0 ? "<span></span>" : dot(at);
+      }).join("")}</span>`;
+    if (q.show === "scatter")
+      return `<span class="g-scatter">${q.points.map((point, i) => dot(i, ` style="left:${point.x}%;top:${point.y}%"`)).join("")}</span>`;
+    // Rows of five cells, filled from the left.
+    const rows = Math.ceil(Math.max(q.number, 5) / 5);
+    return `<span class="g-frame">${Array.from({ length: rows * 5 }, (_, i) => `<span class="g-cell">${i < q.number ? dot(i) : ""}</span>`).join("")}</span>`;
+  }
+  // Momo in a small scene: auf, unter, neben, vor, hinter or in a thing.
+  function whereScene(q, prep) {
+    const momo = window.WieseGarden?.momoSvg("happy") || "🐰";
+    return `<span class="where-scene where-${prep}"><span class="where-thing">${q.thing}</span><span class="where-momo">${momo}</span></span>`;
+  }
+  function preschoolMarkup(q, listen) {
+    if (q.mode === "tapcount")
+      return `<div class="tap-field" role="group" aria-label="Dinge zum Zählen">${q.points.map((point, i) => `<button class="tap-thing" data-thing="${i}" style="left:${point.x}%;top:${point.y}%" aria-label="Ding ${i + 1}">${q.icon}<span class="tap-mark" hidden></span></button>`).join("")}</div>${listen("Anhören")}<div id="count-cards" hidden>${preschoolCards(q)}</div>`;
+    if (q.mode === "glance")
+      return `<div class="glance" id="glance" role="img" aria-label="Punkte">${glancePattern(q)}</div><button class="button secondary small glance-again" id="glance-again"><span aria-hidden="true">👀</span> Nochmal zeigen</button>${preschoolCards(q)}`;
+    return `${listen("Anhören")}<div class="picture-choices where-choices" id="where-choices">${q.choices.map((prep) => `<button class="picture-button where-card" data-answer="${prep}" aria-label="Momo ${prep} ${q.at}">${whereScene(q, prep)}</button>`).join("")}</div>`;
+  }
+  // Shows the dots of "Auf einen Blick" for a while (0 = until the task ends).
+  let flashTimer;
+  function flash(root, ms) {
+    const glance = root.querySelector("#glance");
+    if (!glance) return;
+    clearTimeout(flashTimer);
+    glance.classList.remove("covered");
+    if (ms) flashTimer = setTimeout(() => glance.classList.add("covered"), ms);
+  }
+  function preschoolHint(q, n, picked, root) {
+    const glow = () => {
+      if (n >= 3) root.querySelector(`[data-answer="${q.answer}"]`)?.classList.add("hint");
+    };
+    glow();
+    if (q.mode === "where") {
+      const named = picked ? `Da ist Momo ${picked} ${q.at}.` : null;
+      if (n === 1)
+        return { text: [named, "Hör noch einmal genau hin."].filter(Boolean).join(" "), speech: [named, "Hör noch einmal genau hin."].filter(Boolean) };
+      // Every remaining picture is described while it lights up.
+      const left = [...root.querySelectorAll("[data-answer]:not(:disabled)")].map((x) => x.dataset.answer);
+      return {
+        text: [named, "Momo sagt dir, wo er auf jedem Bild ist."].filter(Boolean).join(" "),
+        speech: [named, ...left.map((prep) => ({ de: `Hier ist Momo ${prep} ${q.at}.`, highlight: `[data-answer="${prep}"]` }))].filter(Boolean),
+      };
+    }
+    const named = picked ? namedPick(q, picked) : null;
+    const tap = q.mode === "tapcount";
+    if (n === 1) {
+      if (!tap) flash(root, q.flash * 2);
+      const tip = tap ? "Hast du jedes Ding genau einmal angetippt? Zähl noch einmal leise." : "Schau noch einmal genau hin.";
+      return { text: [named?.text, tip].filter(Boolean).join(" "), speech: [named?.speech, tip].filter(Boolean) };
+    }
+    // From the second mistake Momo counts, each thing or dot lights up.
+    if (!tap) flash(root, 0);
+    const counting = Array.from({ length: q.number }, (_, i) => ({
+      de: capitalize(W(i + 1)),
+      highlight: tap ? `[data-thing="${i}"]` : `[data-dot="${i}"]`,
+    }));
+    return {
+      text: [named?.text, "Zähl mit Momo."].filter(Boolean).join(" "),
+      speech: [named?.speech, "Zähl mit Momo:", ...counting].filter(Boolean),
+    };
+  }
+
   /* ---------- Instructions ---------- */
   // The number to find is never spoken; numbers in speech are words.
   function instruction(q) {
     switch (q.mode) {
+      case "tapcount":
+        return same(q.say ? "Tippe jedes Ding einmal an. Momo zählt mit." : "Tippe jedes Ding einmal an und zähle leise mit.");
+      case "glance":
+        return same("Schau genau hin! Die Punkte verschwinden gleich wieder.");
+      case "where":
+        return same("Hör gut zu! Wo ist Momo? Tippe das passende Bild an.");
       case "tenfold":
         if (q.kind === "count") return same(`Wie viele ${P[q.small].plural} hat ${P[q.big].one}?`);
         return same(
@@ -725,6 +810,7 @@
 
   /* ---------- Task markup ---------- */
   function markup(q, listen) {
+    if (PRESCHOOL.includes(q.mode)) return preschoolMarkup(q, listen);
     switch (q.mode) {
       case "tenfold":
         return tenfoldMarkup(q);
@@ -1046,6 +1132,8 @@
 
   // After a right answer the gap shows it (equation, tile, balloon, chart cell).
   function reveal(q, root, value) {
+    // Auf einen Blick: the dots come back to compare.
+    if (q.mode === "glance") return flash(root, 0);
     if (q.mode === "venn" && q.ask === "place") {
       root
         .querySelector(`[data-answer="${value}"] .zone-items`)
@@ -1101,6 +1189,7 @@
    * tip; from the second mistake visible help in the task.
    */
   function hint(q, n, picked, root, built) {
+    if (PRESCHOOL.includes(q.mode)) return preschoolHint(q, n, picked, root);
     const find = (selector) => root.querySelector(selector);
     const showAll = (selector) =>
       root.querySelectorAll(selector).forEach((element) => {
@@ -1793,5 +1882,5 @@
     return same("Zähle die Dinge in den hellen Feldern.");
   }
 
-  window.WieseMath = { instruction, markup, renderBuilt, renderLaid, layNote, reveal, hint, dotStep };
+  window.WieseMath = { instruction, markup, renderBuilt, renderLaid, layNote, reveal, hint, dotStep, flash };
 })();

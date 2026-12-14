@@ -44,6 +44,9 @@
   let currentAudio = null;
   let endSpeech = null;
   const playedLaute = [];
+  // Preschool: a card tapped once (selector), opened by the second tap.
+  let armed = null;
+  let armedBefore = false;
   const praise = [
     "Super! ⭐",
     "Richtig! ⭐",
@@ -74,9 +77,18 @@
     if (navigator.locks) await navigator.locks.request(STORAGE_KEY, commit);
     else commit();
   }
+  /*
+   * Preschool children cannot read, so Momo always reads to them, whatever
+   * the speech switches say: the whole task at the first task of a round,
+   * then only the task itself ("brief"), and everything again after a mistake.
+   */
+  const preschool = () => state.settings.grade === C.PRESCHOOL;
+  const speechOn = () => state.settings.speech || preschool();
+  const autoOn = () => state.settings.autoSpeak || preschool();
+  const briefOn = () => state.settings.brief || preschool();
   function refresh() {
     $("#total-stars").textContent = state.stars;
-    document.body.classList.toggle("speech-off", !state.settings.speech);
+    document.body.classList.toggle("speech-off", !speechOn());
     const now = Date.now();
     const plots = state.plots
       .slice(0, C.bedCount(state.totalStars))
@@ -90,6 +102,7 @@
     if (currentView === "report")
       window.WieseReport.render($("#report-root"), C.buildReport(state));
     if (currentView === "garden") G.render();
+    if (armed) $(armed)?.classList.add("armed");
   }
   $("#storage-warning").hidden = storageAvailable;
 
@@ -162,12 +175,13 @@
   function speak(text, button = null) {
     stopSpeech();
     // Switched off by an adult: everything stays silent, the reading aid shows.
-    if (!state.settings.speech) {
+    if (!speechOn()) {
       revealSpeechFallback(SPEECH_OFF);
       return Promise.resolve();
     }
     let parts = [text].flat(2).filter(Boolean);
-    const german = (part) => typeof part === "string";
+    // { de: "Haus?", highlight } is German speech that lights up a picture.
+    const german = (part) => typeof part === "string" || part?.de != null;
     const english = (part) => typeof part === "object" && part.en != null;
     if (parts.some(german) && !speechAvailable()) {
       revealSpeechFallback(NO_GERMAN);
@@ -238,10 +252,10 @@
         previous = part;
         if (part.laut) return playLaut(part);
         const inEnglish = english(part);
-        const utterance = new SpeechSynthesisUtterance(inEnglish ? part.en : part);
+        const utterance = new SpeechSynthesisUtterance(inEnglish ? part.en : (part.de ?? part));
         utterance.voice = chosenVoice(inEnglish);
         utterance.lang = inEnglish ? utterance.voice?.lang || "en-GB" : "de-DE";
-        if (inEnglish && part.highlight)
+        if (typeof part === "object" && part.highlight)
           $$(`#task-area ${part.highlight}`).forEach((element) =>
             element.classList.add("sounding"),
           );
@@ -296,7 +310,7 @@
   // In a running task: reading aid while speech is off or no voice exists.
   // Why the current task cannot be read out, or null if it can.
   function voiceNotice() {
-    if (!state.settings.speech) return SPEECH_OFF;
+    if (!speechOn()) return SPEECH_OFF;
     if (!speechAvailable()) return NO_GERMAN;
     const english = [game?.question?.speech].flat().some((part) => part?.en);
     if (english && !speechAvailable(true)) return NO_ENGLISH;
@@ -312,7 +326,7 @@
     }
   }
   function autoSpeak(text, button) {
-    return state.settings.autoSpeak ? speak(text, button) : Promise.resolve();
+    return autoOn() ? speak(text, button) : Promise.resolve();
   }
   function fillVoiceSelect(select, list, wanted) {
     select.replaceChildren(new Option("Automatisch auswählen", ""));
@@ -327,7 +341,7 @@
     select.value = list.some((voice) => voice.voiceURI === wanted) ? wanted : "";
   }
   function updateVoices() {
-    const wasMissing = game && state.settings.speech ? voiceNotice() : null;
+    const wasMissing = game && speechOn() ? voiceNotice() : null;
     const all = "speechSynthesis" in window ? window.speechSynthesis.getVoices() : [];
     voices = all.filter((voice) => /^de(?:[-_]|$)/i.test(voice.lang));
     englishVoices = all.filter((voice) => /^en(?:[-_]|$)/i.test(voice.lang));
@@ -350,6 +364,7 @@
     stopSpeech();
     clearTimeout(advanceTimer);
     currentView = view;
+    armed = null;
     $$(".view").forEach((section) => {
       section.hidden = section.id !== `${view}-view`;
     });
@@ -394,7 +409,7 @@
       $("#subject-grid").innerHTML = C.availableGrades()
         .map((x, i) => {
           const icons = C.subjectsFor(x.id).map((subject) => subject.icon).join(" ");
-          return `<button class="subject-card grade-card ${colors[i % colors.length]}" data-grade="${x.id}"><span class="subject-icon" aria-hidden="true">${x.id}</span><span class="subject-title">${x.title}</span><span class="subject-icons" aria-hidden="true">${icons}</span></button>`;
+          return `<button class="subject-card grade-card ${colors[i % colors.length]}" data-grade="${x.id}"><span class="subject-icon" aria-hidden="true">${x.icon || x.id}</span><span class="subject-title">${x.title}</span><span class="subject-icons" aria-hidden="true">${icons}</span></button>`;
         })
         .join("");
       return;
@@ -432,7 +447,7 @@
   }
   function openMenuFor(mode) {
     const category = C.categoryOf(mode);
-    if (category) openMenu(category.subject, category.id);
+    if (category) openMenu(category.subject, preschool() ? null : category.id);
     else showView("home");
   }
   // One view for both steps: the categories of a subject, or the games of a category.
@@ -443,11 +458,13 @@
     const categories = C.categoriesFor(subject.id, grade, state);
     // After a grade change the open category may be gone: show the subject.
     const category = categories.find((x) => x.id === menu.category);
+    // Preschool: few games and no reading, so the subject lists its games directly.
+    const games = category ? category.games : preschool() ? categories.flatMap((x) => x.games) : null;
     $("#menu-title").textContent = category ? category.title : subject.title;
     $("#menu-path").textContent = category ? `${subject.icon} ${subject.title}` : "";
     $("#menu-back").textContent = category ? `← ${subject.title}` : "← Startseite";
-    $("#menu-grid").innerHTML = category
-      ? category.games
+    $("#menu-grid").innerHTML = games
+      ? games
           .map((id) => activityCard(C.ACTIVITIES.find((x) => x.id === id)))
           .join("")
       : categories
@@ -568,7 +585,7 @@
    */
   function speakTask(button = null, auto = false) {
     const said = instruction().speech;
-    const skip = auto && state.settings.brief && sameSpeech(said, game.lastInstruction);
+    const skip = auto && briefOn() && sameSpeech(said, game.lastInstruction);
     if (!skip) {
       game.lastInstruction = said;
       game.explained = true;
@@ -577,7 +594,7 @@
   }
   // Brief mode: a task whose instruction was skipped is explained after a mistake.
   function explainOnce() {
-    if (!state.settings.brief || game.explained) return [];
+    if (!briefOn() || game.explained) return [];
     game.explained = true;
     return [instruction().speech];
   }
@@ -612,7 +629,7 @@
     $("#speech-notice").hidden = true;
     renderTask();
     // Sound files still play without a voice; speak() then shows the reading aid.
-    if (state.settings.autoSpeak) speakTask(null, true);
+    if (autoOn()) speakTask(null, true);
     else if (voiceNotice()) revealSpeechFallback(voiceNotice());
     $("#game-title").focus({ preventScroll: true });
     $(".game-card").scrollIntoView({ block: "nearest", behavior: "instant" });
@@ -674,6 +691,15 @@
         );
         $("#build-done").addEventListener("click", () => checkBuild($("#build-done")));
       }
+      // Zähl mit Momo: every thing is tapped once, then the cards appear.
+      $$("#task-area [data-thing]").forEach((thing) =>
+        thing.addEventListener("click", () => tapThing(thing)),
+      );
+      // Auf einen Blick: the dots show for a moment, and again on request.
+      if (mode === "glance") {
+        M.flash(task, q.flash);
+        $("#glance-again").addEventListener("click", () => M.flash(task, q.flash));
+      }
       if (mode === "lay") {
         // Ten dots in a column are bundled (and unbundled) with a word from Momo.
         M.renderLaid(task, game.built, false, q.places);
@@ -730,6 +756,30 @@
     $$("#task-area [data-answer]").forEach((button) =>
       button.addEventListener("click", () => answer(button.dataset.answer, button)),
     );
+  }
+  /*
+   * Zähl mit Momo: a tapped thing is marked (with its number while Momo
+   * counts along); tapping it again only reminds the child. When every thing
+   * is counted, the number cards appear and Momo asks how many there are.
+   */
+  function tapThing(thing) {
+    if (!game || game.answered) return;
+    const q = game.question;
+    if (thing.classList.contains("counted")) {
+      speak("Das hast du schon gezählt.");
+      return;
+    }
+    game.filled.push(thing.dataset.thing);
+    const n = game.filled.length;
+    thing.classList.add("counted");
+    const mark = thing.querySelector(".tap-mark");
+    mark.textContent = q.say ? String(n) : "✓";
+    mark.hidden = false;
+    const word = C.numberWord(n);
+    const done = n === q.number;
+    if (done) $("#count-cards").hidden = false;
+    const parts = [...(q.say ? [word[0].toUpperCase() + word.slice(1)] : []), ...(done ? [q.speech] : [])];
+    if (parts.length) speak(parts);
   }
   function checkBuild(button) {
     if (!game || game.answered) return;
@@ -967,7 +1017,7 @@
       setFeedback(message, "try-again");
       const sound = picked && !C.AMBIGUOUS_LAUTE.includes(picked) ? picked : null;
       const spokenWrong = `${sound ? "Der" : "Dieser Buchstabe"} ${wrong} ${next}`;
-      if (state.settings.autoSpeak)
+      if (autoOn())
         speak([...(sound ? [{ laut: sound }] : []), spokenWrong, ...explainOnce()]);
       else if (sound) speak([{ laut: sound }]);
       return;
@@ -991,6 +1041,8 @@
       button.disabled = true;
     });
     const firstTry = game.mistakes === 0;
+    // Preschool: after a task with mistakes the next one is read in full again.
+    if (preschool() && !firstTry) game.lastInstruction = null;
     game.tasks++;
     if (firstTry) game.hits++;
     const step = C.progress(
@@ -1042,7 +1094,7 @@
     if (game !== current) return;
     // The praise, then what comes next. With "Nur das Wichtigste vorlesen"
     // the voice says only the praise; the text stays complete.
-    const brief = state.settings.brief;
+    const brief = briefOn();
     let message = firstTry ? praise[Math.floor(Math.random() * praise.length)] : "Geschafft!";
     let announce = "";
     if (firstTry) {
@@ -1090,8 +1142,8 @@
     // like "Jetzt wird es kniffliger" is never cut off. Without narration the
     // child gets a moment to read the message.
     const tap = game.tapLaut ? [{ laut: game.tapLaut }] : [];
-    const narrated = state.settings.autoSpeak && state.settings.speech;
-    const speaking = state.settings.autoSpeak
+    const narrated = autoOn() && speechOn();
+    const speaking = autoOn()
       ? speak([...tap, ...spoken])
       : tap.length
         ? speak(tap)
@@ -1175,6 +1227,13 @@
       .join("");
     $("#play-again").dataset.activity = mode;
     showView("result");
+    // Preschool children hear the result, since they cannot read it.
+    if (preschool())
+      speak(
+        [$("#result-title").textContent, ...parts, ...unlocked.map((x) => `Neu: ${x.name}!`)].map((text) =>
+          text.replace(/[^\p{L}\p{N}\s.,!?–]/gu, ""),
+        ),
+      );
   }
   function suggestPause() {
     pauseSuggested = true;
@@ -1217,6 +1276,7 @@
     $("#brief-speech").checked = state.settings.brief;
     $("#speech-on").checked = state.settings.speech;
     $("#speech-options").disabled = !state.settings.speech;
+    $("#preschool-speech").hidden = !preschool();
     $("#lowercase").checked = state.settings.lowercase;
     $("#reset-confirm").hidden = true;
     $("#grade-status").textContent = "";
@@ -1254,6 +1314,7 @@
       C.setGrade(latest, grade);
     });
     $("#grade-status").textContent = `Momo zeigt jetzt die Spiele der ${C.GRADES.find((x) => x.id === grade).title}.`;
+    $("#preschool-speech").hidden = !preschool();
     renderGradeSelect();
     renderLevelSettings();
   });
@@ -1263,7 +1324,7 @@
     const grade = state.settings.grade;
     const row = (id) => {
       const activity = C.ACTIVITIES.find((x) => x.id === id);
-      return `<label class="level-row"><span>${activity.icon} ${activity.title}</span><select data-level-for="${id}">${C.LEVELS[id].map((level, i) => `<option value="${i}"${state.levels[id] === i ? " selected" : ""}>Stufe ${i + 1}: ${level.label} (Kl. ${C.levelGrade(id, i)})</option>`).join("")}</select></label>`;
+      return `<label class="level-row"><span>${activity.icon} ${activity.title}</span><select data-level-for="${id}">${C.LEVELS[id].map((level, i) => `<option value="${i}"${state.levels[id] === i ? " selected" : ""}>Stufe ${i + 1}: ${level.label} (${C.gradeShort(C.levelGrade(id, i))})</option>`).join("")}</select></label>`;
     };
     $("#level-settings").innerHTML = C.subjectsFor(grade, state).map((subject) => {
       const categories = C.categoriesFor(subject.id, grade, state);
@@ -1286,6 +1347,21 @@
     });
   });
 
+  /*
+   * Preschool: the first tap on a subject or game card says its name (and,
+   * the very first time, that another tap opens it); the second tap opens it.
+   * The big "Spielen" button and "Nochmal spielen" open at once.
+   */
+  function announceCard(card, selector, title) {
+    if (!preschool() || armed === selector) return false;
+    $$(".armed").forEach((element) => element.classList.remove("armed"));
+    armed = selector;
+    card.classList.add("armed");
+    speak([title, ...(armedBefore ? [] : ["Tippe noch einmal, dann geht es los."])]);
+    armedBefore = true;
+    return true;
+  }
+
   /* ---------- Events ---------- */
   document.addEventListener("click", (event) => {
     const grade = event.target.closest("[data-grade]");
@@ -1294,11 +1370,23 @@
         C.setGrade(latest, Number(grade.dataset.grade));
       }).then(() => $("#subject-grid [data-subject]")?.focus());
     const subject = event.target.closest("[data-subject]");
-    if (subject) openMenu(subject.dataset.subject);
+    if (subject) {
+      const id = subject.dataset.subject;
+      const title = C.SUBJECTS.find((x) => x.id === id).title;
+      if (announceCard(subject, `#subject-grid [data-subject="${id}"]`, title)) return;
+      openMenu(id);
+    }
     const category = event.target.closest("[data-category]");
     if (category) openMenu(menu.subject, category.dataset.category);
     const activity = event.target.closest("[data-activity]");
-    if (activity) beginGame(activity.dataset.activity);
+    if (activity) {
+      const id = activity.dataset.activity;
+      const card = C.ACTIVITIES.find((x) => x.id === id);
+      const title = card.together ? [card.title, "Zu zweit mit einem Erwachsenen."] : card.title;
+      if (activity.closest("#menu-grid") && announceCard(activity, `#menu-grid [data-activity="${id}"]`, title))
+        return;
+      beginGame(id);
+    }
     const viewButton = event.target.closest("[data-view]");
     if (viewButton) showView(viewButton.dataset.view);
   });
@@ -1428,8 +1516,9 @@
     activeMilliseconds = 0;
     pauseSuggested = false;
     await save((latest) => {
+      // Voice and display settings stay; the grade is asked again (a new child).
       const fresh = C.defaultState();
-      fresh.settings = latest.settings;
+      fresh.settings = { ...latest.settings, grade: 0 };
       Object.assign(latest, fresh);
     });
     $("#settings-dialog").close();

@@ -57,14 +57,26 @@
    * record the grade of every task, so adults see how far the child is.
    * A game appears from its first grade on. A grade without games is listed
    * for adults but cannot be chosen yet; games naming it make it available.
+   * Vorschule (preschool) is the grade before grade 1. Its id is -1, because
+   * 0 means "not chosen yet". Preschool children cannot read: app.js reads
+   * everything aloud for them, whatever the speech settings say.
    */
+  const PRESCHOOL = -1;
   const GRADES = [
-    { id: 1, title: "1. Klasse" },
-    { id: 2, title: "2. Klasse" },
-    { id: 3, title: "3. Klasse" },
-    { id: 4, title: "4. Klasse" },
+    { id: PRESCHOOL, title: "Vorschule", short: "Vorschule", icon: "🧸" },
+    { id: 1, title: "1. Klasse", short: "Kl. 1" },
+    { id: 2, title: "2. Klasse", short: "Kl. 2" },
+    { id: 3, title: "3. Klasse", short: "Kl. 3" },
+    { id: 4, title: "4. Klasse", short: "Kl. 4" },
   ];
+  // Short grade name for level lists ("Kl. 2", "Vorschule").
+  const gradeShort = (id) => GRADES.find((x) => x.id === id)?.short || `Kl. ${id}`;
   const ACTIVITIES = [
+    { id: "rhyme", icon: "🎵", title: "Reime finden", color: "rose", grades: { [PRESCHOOL]: 0, 1: 3 } },
+    { id: "clap", icon: "👏", title: "Klatsch mit!", color: "peach", grades: { [PRESCHOOL]: 0 } },
+    { id: "tapcount", icon: "👆", title: "Zähl mit Momo", color: "mint", grades: { [PRESCHOOL]: 0 } },
+    { id: "glance", icon: "🎲", title: "Auf einen Blick", color: "sky", grades: { [PRESCHOOL]: 0 } },
+    { id: "where", icon: "🧭", title: "Wo ist Momo?", color: "lavender", grades: { [PRESCHOOL]: 0 } },
     { id: "type", icon: "⌨️", title: "Hören & tippen", color: "peach", grades: { 1: 0, 2: 4 } },
     { id: "initial", icon: "🦊", title: "Anlaut-Detektiv", color: "mint", grades: { 1: 0, 2: 4 } },
     { id: "blend", icon: "🪄", title: "Laute-Zauber", color: "rose", grades: { 1: 0, 2: 3 } },
@@ -138,7 +150,7 @@
       title: "Laute üben",
       report: "Laute hören",
       color: "peach",
-      games: ["type", "initial", "blend"],
+      games: ["rhyme", "clap", "type", "initial", "blend"],
     },
     {
       id: "abc",
@@ -183,7 +195,16 @@
       title: "Mengen",
       report: "Mengen & Zählen",
       color: "peach",
-      games: ["count", "more", "venn"],
+      games: ["tapcount", "glance", "count", "more", "venn"],
+    },
+    {
+      id: "position",
+      subject: "mathe",
+      icon: "🧭",
+      title: "Oben und unten",
+      report: "Raum-Lage",
+      color: "lavender",
+      games: ["where"],
     },
     {
       id: "tens",
@@ -344,7 +365,7 @@
    */
   function inGrade(mode, grade) {
     const first = firstGrade(mode);
-    if (!(first > 0 && (!grade || first <= grade))) return false;
+    if (!(first !== 0 && (!grade || first <= grade))) return false;
     if (!grade || lastGrade(mode) >= grade) return true;
     return !ACTIVITIES.some(
       (x) => subjectOf(x.id) === subjectOf(mode) && firstGrade(x.id) <= grade && lastGrade(x.id) >= grade,
@@ -379,10 +400,12 @@
     return related.filter((id) => reachedLevel(state, id) >= gradeStart(id, grade));
   }
   // Shown in the menu: games of the grade, plus games opened early by progress.
+  // Preschool children only get preschool games: school games need reading,
+  // so adults move them on by choosing grade 1.
   function isOpen(mode, grade, state = null) {
     if (inGrade(mode, grade)) return true;
     // Opening early is only for games of a higher grade, never for easy ones.
-    return Boolean(state && grade && firstGrade(mode) > grade && unlockedBy(state, mode).length);
+    return Boolean(state && grade > 0 && firstGrade(mode) > grade && unlockedBy(state, mode).length);
   }
   function openGames(state) {
     return ACTIVITIES.filter((x) => isOpen(x.id, state.settings.grade, state)).map((x) => x.id);
@@ -791,6 +814,33 @@
     ],
     // Bar charts with one box per child.
     // Grasp a quantity: ten frames, dice, tally marks, scattered things.
+    // Preschool: tap every thing once (Momo counts along), then: how many?
+    tapcount: [
+      { min: 2, max: 4, say: true, dots: true, choices: 3, label: "bis 4, Momo zählt mit" },
+      { min: 3, max: 6, say: true, dots: true, choices: 3, label: "bis 6, Momo zählt mit" },
+      { min: 4, max: 8, say: true, choices: 3, label: "bis 8, Momo zählt mit" },
+      { min: 3, max: 6, say: false, dots: true, choices: 3, label: "bis 6, leise mitzählen" },
+      { min: 4, max: 10, say: false, choices: 3, label: "bis 10, leise mitzählen" },
+      { min: 5, max: 10, say: false, choices: 4, label: "bis 10, 4 Karten" },
+    ],
+    // Preschool: dots shown briefly, recognised without counting one by one.
+    glance: [
+      { show: "dice", max: 3, flash: 3000, dots: true, choices: 3, label: "Würfel bis 3" },
+      { show: "dice", max: 5, flash: 2500, dots: true, choices: 3, label: "Würfel bis 5" },
+      { show: "dice", max: 6, flash: 2000, choices: 3, label: "Würfel bis 6, nur Ziffern" },
+      { show: "frame", max: 5, flash: 2000, choices: 3, label: "Fünferreihe bis 5" },
+      { show: "scatter", max: 5, flash: 2000, choices: 3, label: "durcheinander bis 5" },
+      { show: "frame", max: 8, flash: 2500, choices: 4, label: "Fünferreihe bis 8" },
+    ],
+    // Preschool: where is Momo? auf, unter, neben, vor, hinter, in.
+    where: [
+      { preps: ["auf", "unter"], choices: 2, label: "auf oder unter" },
+      { preps: ["auf", "unter", "neben"], choices: 3, label: "auf, unter, neben" },
+      { preps: ["vor", "hinter"], choices: 2, label: "vor oder hinter" },
+      { preps: ["auf", "unter", "neben", "vor", "hinter"], choices: 3, label: "alle außer in" },
+      { preps: ["auf", "unter", "neben", "vor", "hinter", "in"], choices: 3, label: "auch in" },
+      { preps: ["auf", "unter", "neben", "vor", "hinter", "in"], choices: 4, label: "alles, 4 Bilder" },
+    ],
     count: [
       { show: "frame", max: 10, choices: 3, label: "bis 10 im Zehnerfeld" },
       { show: "frame", max: 20, choices: 3, label: "bis 20 im Zwanzigerfeld" },
@@ -1010,6 +1060,25 @@
         choices: 4,
         label: "alles gemischt",
       },
+    ],
+    // Rhymes (preschool, grade 1): which picture rhymes with the word, later
+    // which of three does not rhyme. Everything is heard, nothing is read.
+    rhyme: [
+      { ask: "match", choices: 2, label: "Was reimt sich? 2 Bilder" },
+      { ask: "match", choices: 3, label: "Was reimt sich? 3 Bilder" },
+      { ask: "match", choices: 3, sameStart: true, label: "Achtung, gleicher Anfang: Maus – Mücke" },
+      { ask: "odd", choices: 3, label: "Was reimt sich nicht?" },
+      { ask: "match", choices: 4, sameStart: true, picture: false, label: "nur hören, 4 Bilder" },
+      { ask: "odd", choices: 4, label: "Was reimt sich nicht? 4 Bilder" },
+    ],
+    // Preschool: clap the syllables of a picture word, the cards show claps.
+    clap: [
+      { sizes: [1, 2], choices: 2, label: "1 oder 2 Silben, 2 Karten" },
+      { sizes: [1, 2], choices: 3, label: "1 oder 2 Silben, 3 Karten" },
+      { sizes: [1, 2, 3], choices: 3, label: "bis 3 Silben" },
+      { sizes: [2, 3], choices: 3, label: "2 oder 3 Silben" },
+      { sizes: [1, 2, 3, 4], choices: 4, label: "bis 4 Silben" },
+      { sizes: [1, 2, 3, 4], picture: false, choices: 4, label: "nur hören, bis 4 Silben" },
     ],
     // Syllables: count them (clapping), then find a missing one.
     syllables: [
@@ -2055,6 +2124,41 @@
       speech: `${capitalize(numberWord(from))} ${signWord(delta)} ${numberWord(Math.abs(delta))} ist ${numberWord(result)}.`,
     };
   }
+  /*
+   * Rhyme families for "Reime finden": [icon, word] pairs that rhyme with
+   * each other and with no word of another family. Every icon is unique and
+   * shows what a five-year-old would call it; the words are spoken anyway.
+   */
+  const RHYME_WORDS = [
+    [["🐭", "Maus"], ["🏠", "Haus"]],
+    [["🐶", "Hund"], ["👄", "Mund"]],
+    [["👖", "Hose"], ["🌹", "Rose"], ["🥫", "Dose"]],
+    [["🍵", "Tee"], ["🧚", "Fee"], ["☘️", "Klee"]],
+    [["🦵", "Bein"], ["🐷", "Schwein"], ["🪨", "Stein"]],
+    [["🐄", "Kuh"], ["👟", "Schuh"]],
+    [["🍦", "Eis"], ["⭕", "Kreis"], ["🍚", "Reis"]],
+    [["🐐", "Ziege"], ["🪰", "Fliege"]],
+    [["🧦", "Socke"], ["🔔", "Glocke"]],
+    [["🐋", "Wal"], ["🧣", "Schal"]],
+    [["🐓", "Hahn"], ["🦷", "Zahn"]],
+    [["🪱", "Wurm"], ["🗼", "Turm"]],
+    [["🍝", "Nudel"], ["🐩", "Pudel"]],
+    [["👓", "Brille"], ["🦗", "Grille"]],
+    [["👑", "Krone"], ["🍋", "Zitrone"]],
+    [["🚀", "Rakete"], ["🎺", "Trompete"]],
+    [["🍞", "Brot"], ["⛵", "Boot"]],
+    [["👂", "Ohr"], ["🥅", "Tor"]],
+    [["🚌", "Bus"], ["🥜", "Nuss"]],
+    [["⛺", "Zelt"], ["💰", "Geld"]],
+    [["🐰", "Hase"], ["👃", "Nase"]],
+    [["🦔", "Igel"], ["🪞", "Spiegel"]],
+    [["🍌", "Banane"], ["🚩", "Fahne"]],
+    [["🧒", "Kind"], ["🌬️", "Wind"]],
+    [["🕊️", "Taube"], ["🍇", "Traube"]],
+    [["🌉", "Brücke"], ["🦟", "Mücke"]],
+  ];
+  // The first sound as heard: Schuh, Stein and Spiegel all start with "sch".
+  const firstSound = (word) => (/^s[ctp]/i.test(word) ? "sch" : word[0].toLowerCase());
   // Syllables are separated by "-"; every syllable has at least two letters,
   // so the voice never has to say a single letter.
   const SYLLABLE_WORDS = [
@@ -3850,6 +3954,205 @@
    * child picks it, or the right spelling among the word without the e
    * (Vogl) and with the letters swapped (Vogle). Choices are never spoken.
    */
+  /*
+   * Reime finden: "match" shows (or only says) a word and asks which picture
+   * rhymes with it; "odd" shows pictures of one family and one other and asks
+   * which does not rhyme. The pictures are named in the task speech, each
+   * lighting up while it is said ({ de, highlight }), so a child who cannot
+   * read knows which word belongs to which picture.
+   */
+  function generateRhyme(config, previous, random) {
+    const families = RHYME_WORDS.map((family, index) =>
+      family.map(([icon, word]) => ({ icon, word, family: index })),
+    );
+    const said = (items) =>
+      items.map((x) => ({ de: `${x.word}?`, highlight: `[data-answer="${x.word}"]` }));
+    const fresh = families.filter((family) => family[0].family !== previous?.family);
+    // One word of each other family (never two that rhyme with each other),
+    // first one that starts with the wanted sound if there is one.
+    const others = (index, count, wanted = null) => {
+      const pool = shuffle(families.filter((family) => family[0].family !== index), random);
+      const first = wanted ? pool.flat().find((x) => firstSound(x.word) === wanted) : null;
+      const rest = pool
+        .filter((family) => family[0].family !== first?.family)
+        .map((family) => pick(family, random));
+      return [...(first ? [first] : []), ...rest].slice(0, count);
+    };
+    const icons = (items) => Object.fromEntries(items.map((x) => [x.word, x.icon]));
+    if (config.ask === "odd") {
+      const family = pick(fresh.filter((x) => x.length >= config.choices - 1), random);
+      const rhyming = shuffle(family, random).slice(0, config.choices - 1);
+      const odd = others(family[0].family, 1)[0];
+      const cards = shuffle([...rhyming, odd], random);
+      const words = rhyming.map((x) => x.word).join(", ");
+      return {
+        ask: "odd",
+        family: family[0].family,
+        rhyming: rhyming.map((x) => x.word),
+        answer: odd.word,
+        choices: cards.map((x) => x.word),
+        icons: icons(cards),
+        speech: ["Was reimt sich nicht?", ...said(cards)],
+        cue: `Was reimt sich nicht? Bilder: ${cards.map((x) => x.word).join(", ")}`,
+        explain: {
+          text: `${words} reimen sich. ${odd.word} nicht.`,
+          speech: `${words}. Das reimt sich. ${odd.word} reimt sich nicht.`,
+        },
+      };
+    }
+    const family = pick(fresh, random);
+    const [target, partner] = shuffle(family, random);
+    const wrong = others(target.family, config.choices - 1, config.sameStart ? firstSound(target.word) : null);
+    const cards = shuffle([partner, ...wrong], random);
+    return {
+      ask: "match",
+      family: target.family,
+      word: target.word,
+      icon: target.icon,
+      picture: config.picture !== false,
+      answer: partner.word,
+      choices: cards.map((x) => x.word),
+      icons: icons(cards),
+      speech: [`Was reimt sich auf ${target.word}?`, ...said(cards)],
+      cue: `Was reimt sich auf „${target.word}“? Bilder: ${cards.map((x) => x.word).join(", ")}`,
+      explain: {
+        text: `${target.word} – ${partner.word}: Das reimt sich!`,
+        speech: `${target.word}, ${partner.word}. Das reimt sich!`,
+      },
+    };
+  }
+  /*
+   * Preschool games. Nothing to read: pictures, dots and claps; number cards
+   * show a digit (with as many dots on the first levels).
+   */
+  // A row of neighbouring counts (1 … max) around n, in order; where n sits
+  // in the row is random, so the right card is not always the first or last.
+  function nearCounts(n, count, max, random) {
+    const start = between(Math.max(1, n - count + 1), Math.max(1, Math.min(n, max - count + 1)), random);
+    return Array.from({ length: count }, (_, i) => String(start + i));
+  }
+  // Spots on a grid, a little shaken, never on top of each other (percent).
+  function gridSpots(count, cols, rows, random) {
+    return shuffle([...Array(cols * rows).keys()], random)
+      .slice(0, count)
+      .map((cell) => ({
+        x: Math.round((((cell % cols) + 0.5 + (random() - 0.5) * 0.4) / cols) * 1000) / 10,
+        y: Math.round(((Math.floor(cell / cols) + 0.5 + (random() - 0.5) * 0.4) / rows) * 1000) / 10,
+      }));
+  }
+  const COUNT_THINGS = [
+    ["🍎", "Äpfel"], ["🍓", "Erdbeeren"], ["🐞", "Marienkäfer"], ["🐟", "Fische"], ["⭐", "Sterne"],
+    ["🌸", "Blumen"], ["🍪", "Kekse"], ["🎈", "Luftballons"], ["🐣", "Küken"], ["🦋", "Schmetterlinge"],
+  ];
+  // Klatsch mit! The syllables of a picture word, answered with clap cards.
+  function generateClap(config, previous, random) {
+    const words = SYLLABLE_WORDS.map(([icon, spelled]) => ({
+      icon,
+      syllables: spelled.split("-"),
+      word: spelled.replace(/-/g, ""),
+    }));
+    const item = pick(
+      words.filter((x) => config.sizes.includes(x.syllables.length) && x.word !== previous?.word),
+      random,
+    );
+    const count = item.syllables.length;
+    return {
+      ...item,
+      ask: "count",
+      // Few possible answers: the word must not repeat, the count may.
+      key: item.word,
+      picture: config.picture !== false,
+      answer: String(count),
+      choices: nearCounts(count, config.choices, 5, random),
+      speech: item.word,
+      cue: `Wort: „${item.word}“`,
+      explain: {
+        text: `${item.syllables.join(" – ")}: ${count} ${count === 1 ? "Silbe" : "Silben"}.`,
+        speech: `${item.word} hat ${count === 1 ? "eine Silbe" : `${numberWord(count)} Silben`}.`,
+      },
+    };
+  }
+  // Zähl mit Momo: every thing is tapped once, then the number is chosen.
+  function generateTapcount(config, previous, random) {
+    const number = between(config.min, config.max, random);
+    const [icon, plural] = pick(COUNT_THINGS.filter(([x]) => x !== previous?.icon), random);
+    return {
+      number,
+      icon,
+      plural,
+      say: config.say,
+      dots: Boolean(config.dots),
+      points: gridSpots(number, 4, 3, random),
+      answer: String(number),
+      // Cards go at most one past the level's biggest number.
+      choices: nearCounts(number, config.choices, Math.min(10, config.max + 1), random),
+      speech: `Wie viele ${plural} sind es?`,
+      cue: `Jedes Ding einmal antippen, dann: Wie viele ${plural} sind es?`,
+      explain: { text: `Es sind ${number} ${plural}.`, speech: `Es sind ${numberWord(number)} ${plural}.` },
+    };
+  }
+  // Auf einen Blick: a dice face, a row of five or scattered dots, shown briefly.
+  function generateGlance(config, random) {
+    const number = between(1, config.max, random);
+    return {
+      show: config.show,
+      number,
+      flash: config.flash,
+      dots: Boolean(config.dots),
+      points: config.show === "scatter" ? gridSpots(number, 3, 3, random) : null,
+      answer: String(number),
+      choices: nearCounts(number, config.choices, Math.min(10, config.max + 1), random),
+      speech: "Wie viele Punkte sind es?",
+      cue: "Punkte kurz anschauen: Wie viele sind es?",
+      explain: {
+        text: `Es sind ${number} ${number === 1 ? "Punkt" : "Punkte"}.`,
+        speech: number === 1 ? "Es ist ein Punkt." : `Es sind ${numberWord(number)} Punkte.`,
+      },
+    };
+  }
+  /*
+   * Wo ist Momo? Momo sits auf, unter, neben, vor, hinter or in a thing;
+   * the child picks the picture that fits the spoken sentence. "in" and
+   * "hinter" look alike (only Momo's head shows), so they never meet.
+   */
+  const WHERE_THINGS = [
+    { icon: "🪑", at: "dem Stuhl", preps: ["auf", "unter", "neben", "vor", "hinter"] },
+    { icon: "🛏️", at: "dem Bett", preps: ["auf", "unter", "neben", "vor", "hinter"] },
+    { icon: "🚗", at: "dem Auto", preps: ["auf", "unter", "neben", "vor", "hinter"] },
+    { icon: "🌳", at: "dem Baum", preps: ["auf", "neben", "vor", "hinter"] },
+    { icon: "🏠", at: "dem Haus", preps: ["auf", "neben", "vor", "hinter"] },
+    { icon: "📦", at: "der Kiste", preps: ["auf", "neben", "vor", "hinter", "in"] },
+    { icon: "🧺", at: "dem Korb", preps: ["auf", "neben", "vor", "hinter", "in"] },
+  ];
+  function generateWhere(config, random) {
+    for (let attempt = 0; attempt < 100; attempt++) {
+      const thing = pick(WHERE_THINGS, random);
+      const usable = config.preps.filter((prep) => thing.preps.includes(prep));
+      if (usable.length < config.choices) continue;
+      const answer = pick(usable, random);
+      const others = [];
+      for (const prep of shuffle(usable, random)) {
+        const taken = [answer, ...others];
+        if (prep === answer) continue;
+        if ((prep === "in" && taken.includes("hinter")) || (prep === "hinter" && taken.includes("in"))) continue;
+        others.push(prep);
+      }
+      if (others.length < config.choices - 1) continue;
+      const choices = shuffle([answer, ...others.slice(0, config.choices - 1)], random);
+      return {
+        thing: thing.icon,
+        at: thing.at,
+        // Only a few places: the whole picture must not repeat, the place may.
+        key: `${thing.icon} ${answer}`,
+        answer,
+        choices,
+        speech: `Momo ist ${answer} ${thing.at}.`,
+        cue: `Momo ist ${answer} ${thing.at}.`,
+        explain: { text: `Momo ist ${answer} ${thing.at}.`, speech: `Richtig, Momo ist ${answer} ${thing.at}.` },
+      };
+    }
+    throw new Error("Wo ist Momo: keine passende Aufgabe");
+  }
   function generateEnding(config, previous, random) {
     const ask = config.ask === "both" ? pick(["ending", "word"], random) : config.ask;
     const items = ENDING_WORDS.filter(
@@ -5306,6 +5609,11 @@
     if (mode === "abcwords") return generateAbcWords(config, previous, random);
     if (mode === "capital") return generateCapital(config, previous, random);
     if (mode === "ending") return generateEnding(config, previous, random);
+    if (mode === "rhyme") return generateRhyme(config, previous, random);
+    if (mode === "clap") return generateClap(config, previous, random);
+    if (mode === "tapcount") return generateTapcount(config, previous, random);
+    if (mode === "glance") return generateGlance(config, random);
+    if (mode === "where") return generateWhere(config, random);
     if (mode === "wordtype") return generateWordtype(config, previous, random);
     if (mode === "article") return generateArticle(config, previous, random);
     if (mode === "plural") return generatePlural(config, previous, random);
@@ -7337,6 +7645,7 @@
         level: state.levels[activity.id],
         maxLevel: maxLevel(activity.id),
         grade: levelGrade(activity.id, state.levels[activity.id]),
+        gradeShort: gradeShort(levelGrade(activity.id, state.levels[activity.id])),
         levelLabel: LEVELS[activity.id][state.levels[activity.id]].label,
         tasks: game?.tasks || 0,
         recentRate: recent.length >= 3 ? rate(recent.reduce((a, b) => a + b, 0), recent.length) : null,
@@ -7926,6 +8235,9 @@
     LAUTE,
     AMBIGUOUS_LAUTE,
     GRADES,
+    PRESCHOOL,
+    gradeShort,
+    RHYME_WORDS,
     ACTIVITIES,
     SUBJECTS,
     CATEGORIES,

@@ -4269,6 +4269,251 @@ body:has(dialog[open]) {
     animation: none;
   }
 }
+/* Preschool: a card tapped once (its name was said) opens with the next tap. */
+.armed {
+  outline: 4px solid var(--gold);
+  outline-offset: 3px;
+}
+.armed::after {
+  content: "▶";
+  position: absolute;
+  right: 12px;
+  bottom: 10px;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: var(--gold);
+  color: #fff;
+  font-size: 1rem;
+}
+.preschool-note {
+  padding: 8px 12px;
+  border-radius: 12px;
+  background: #fff3c9;
+}
+/* ---------- Preschool games ---------- */
+/* Klatsch mit!: cards with claps instead of digits. */
+.answer-choices .clap-card {
+  width: auto;
+  min-width: 92px;
+  padding: 6px 12px;
+}
+.claps {
+  display: grid;
+  grid-template-columns: repeat(2, auto);
+  gap: 2px 6px;
+  font-size: 1.7rem;
+  line-height: 1.1;
+}
+/* Number cards: a digit, on the first levels with as many dots. */
+.answer-choices .pre-number {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 4px;
+  height: auto;
+  min-height: 92px;
+}
+.pre-digit {
+  line-height: 1;
+}
+.pre-dots {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 4px;
+  max-width: 70px;
+}
+.pre-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #3d8b4f;
+}
+/* Zähl mit Momo: things to tap, each counted once. */
+.tap-field {
+  position: relative;
+  width: min(100%, 380px);
+  aspect-ratio: 4 / 3;
+  margin: 10px auto 6px;
+  background: #fafbf5;
+  border: 2px solid #dfe6d3;
+  border-radius: 18px;
+}
+.tap-thing {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  width: 64px;
+  height: 64px;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  font-size: 2.6rem;
+  line-height: 1;
+}
+.tap-thing.counted {
+  background: #e3f1dc;
+}
+.tap-mark {
+  position: absolute;
+  right: -4px;
+  top: -4px;
+  min-width: 26px;
+  height: 26px;
+  padding: 0 4px;
+  border-radius: 13px;
+  background: #3d8b4f;
+  color: #fff;
+  font-size: 1rem;
+  font-weight: 800;
+  line-height: 26px;
+}
+/* Auf einen Blick: dots that hide under a cloud after a moment. */
+.glance {
+  position: relative;
+  display: grid;
+  place-items: center;
+  min-height: 150px;
+  margin: 10px auto 4px;
+}
+.glance.covered > * {
+  visibility: hidden;
+}
+.glance.covered::after {
+  content: "☁️";
+  position: absolute;
+  font-size: 5rem;
+}
+.big-die {
+  width: 132px;
+  height: 132px;
+  padding: 16px;
+  gap: 8px;
+}
+.g-dot {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: #34483e;
+}
+.g-frame {
+  display: grid;
+  grid-template-columns: repeat(5, 46px);
+  gap: 4px;
+  padding: 4px;
+  border: 3px solid #34483e;
+  border-radius: 8px;
+  background: #fff;
+}
+.g-cell {
+  display: grid;
+  place-items: center;
+  height: 46px;
+  padding: 6px;
+  outline: 1px solid #c9d3bf;
+}
+.g-scatter {
+  position: relative;
+  width: 180px;
+  height: 140px;
+  border: 2px solid #dfe6d3;
+  border-radius: 18px;
+  background: #fff;
+}
+.g-scatter .g-dot {
+  position: absolute;
+  width: 26px;
+  transform: translate(-50%, -50%);
+}
+.glance-again {
+  display: block;
+  margin: 0 auto;
+}
+/* Wo ist Momo?: Momo auf, unter, neben, vor, hinter or in a thing. */
+.where-card {
+  width: 132px;
+  min-height: 132px;
+}
+.where-scene {
+  position: relative;
+  display: block;
+  width: 108px;
+  height: 108px;
+}
+.where-thing,
+.where-momo {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+}
+.where-thing {
+  bottom: 0;
+  z-index: 1;
+  font-size: 4rem;
+  line-height: 1;
+}
+.where-momo {
+  bottom: 0;
+  z-index: 2;
+  width: 42px;
+}
+.where-momo svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.where-auf .where-momo {
+  bottom: 56px;
+}
+.where-unter .where-thing {
+  bottom: 52px;
+}
+.where-neben .where-thing {
+  left: 34%;
+}
+.where-neben .where-momo {
+  left: 84%;
+}
+.where-vor .where-thing {
+  bottom: 22px;
+  font-size: 3.4rem;
+}
+.where-vor .where-momo {
+  width: 46px;
+}
+.where-hinter .where-thing {
+  z-index: 2;
+}
+.where-hinter .where-momo {
+  z-index: 1;
+  bottom: 36px;
+  left: 68%;
+}
+.where-in .where-thing {
+  z-index: 2;
+}
+.where-in .where-momo {
+  z-index: 1;
+  bottom: 36px;
+}
+.picture-button.hint,
+.pre-number.hint,
+.clap-card.hint {
+  animation: hint-glow 0.9s ease-in-out infinite alternate;
+  border-color: var(--gold);
+}
+@media (max-width: 400px) {
+  .where-card {
+    width: 116px;
+    min-height: 116px;
+  }
+  .where-scene {
+    transform: scale(0.9);
+  }
+}
 /* "Neu" on games never opened, and on the cards leading to them */
 .subject-card {
   position: relative;

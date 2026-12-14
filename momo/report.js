@@ -303,7 +303,7 @@
                     "td",
                     { "data-label": "Stufe" },
                     el("span", { class: "level-cell" }, meter((game.level + 1) / (game.maxLevel + 1), `Stufe ${game.level + 1} von ${game.maxLevel + 1}`), el("span", { text: `${game.level + 1} / ${game.maxLevel + 1}` })),
-                    el("span", { class: "muted level-label", text: `${game.levelLabel} · Kl. ${game.grade}` }),
+                    el("span", { class: "muted level-label", text: `${game.levelLabel} · ${game.gradeShort}` }),
                   ),
                   el("td", { "data-label": "Verlauf" }, sparkline(game.history, game.maxLevel)),
                   el("td", { class: "num", "data-label": "Beim 1. Versuch", text: percent(game.recentRate) }),

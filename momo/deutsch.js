@@ -1,5 +1,5 @@
 /*
- * Views of the newer German games (syllables, lengthening words, spelling
+ * Views of the newer German games (rhymes, clapping, syllables, lengthening words, spelling
  * detective, word types, tenses, articles, singular and plural, ABC words,
  * capital letters, endings -el/-en/-er): task markup, stepped help and the revealed
  * answer, with the same interface as math.js. Rules and words come from
@@ -12,7 +12,7 @@
   "use strict";
   const C = window.Wiese;
   const W = C.numberWord;
-  const MODES = ["syllables", "extend", "spell", "wordtype", "tense", "article", "plural", "abcwords", "capital", "ending"];
+  const MODES = ["rhyme", "clap", "syllables", "extend", "spell", "wordtype", "tense", "article", "plural", "abcwords", "capital", "ending"];
   const same = (text) => ({ text, speech: text });
   const capitalize = (text) => text[0].toUpperCase() + text.slice(1);
   // Probes that prove a word type ("der Hund", "ich laufe", "sehr groß").
@@ -259,7 +259,92 @@
     return { text: "Hör zu, wie Momo klatscht. Hör genau auf die letzte Silbe.", speech: ["Hör zu, wie Momo klatscht:", ...q.syllables] };
   }
 
+  /*
+   * Reime finden (preschool and grade 1): picture cards, nothing to read.
+   * The pictures are named in the task speech; help pairs every remaining
+   * picture with the word ("Maus, Haus?"), so the endings can be compared.
+   */
+  function rhymeMarkup(q, listen) {
+    const picture =
+      q.ask === "odd"
+        ? ""
+        : `<div class="word-picture${q.picture ? "" : " no-picture"}" id="word-picture" aria-hidden="true">${q.picture ? q.icon : "👂"}</div>`;
+    const cards = q.choices
+      .map(
+        (word) =>
+          `<button class="picture-button" data-answer="${word}" aria-label="${word}"><span class="choice-icon" aria-hidden="true">${q.icons[word]}</span><span class="choice-caption">${word}</span></button>`,
+      )
+      .join("");
+    return `${picture}${listen(q.ask === "odd" ? "Wörter anhören" : "Anhören")}<div class="picture-choices rhyme-choices" id="rhyme-choices">${cards}</div>`;
+  }
+  function rhymeHint(q, n, picked, root) {
+    const left = [...root.querySelectorAll("[data-answer]:not(:disabled)")].map((x) => x.dataset.answer);
+    const light = (word, text) => ({ de: text, highlight: `[data-answer="${word}"]` });
+    let named = null;
+    if (picked && q.ask === "odd") {
+      const partner = q.rhyming.find((x) => x !== picked);
+      named = same(`${picked} und ${partner} reimen sich. Ein anderes Wort passt nicht dazu.`);
+    } else if (picked) named = same(`${q.word} und ${picked}: Das reimt sich nicht.`);
+    if (n === 1)
+      return {
+        text: [named?.text, "Hör genau auf das Ende der Wörter."].filter(Boolean).join(" "),
+        speech: [named?.speech, "Hör genau auf das Ende der Wörter."].filter(Boolean),
+      };
+    // From the second mistake: captions for adults, every picture said with
+    // the word (or slowly one after another) while it lights up.
+    root.querySelector("#rhyme-choices")?.classList.add("labeled");
+    if (n >= 3) root.querySelector(`[data-answer="${q.answer}"]`)?.classList.add("hint");
+    const pairs =
+      q.ask === "odd"
+        ? left.map((word) => light(word, `${word}.`))
+        : left.map((word) => light(word, `${q.word}, ${word}?`));
+    return {
+      text: [named?.text, "Hör zu, wie Momo die Wörter sagt. Welche klingen am Ende gleich?"].filter(Boolean).join(" "),
+      speech: [named?.speech, "Hör zu:", ...pairs],
+      replay: null,
+    };
+  }
+  /*
+   * Klatsch mit! (preschool): the cards show claps instead of digits. Help:
+   * Momo claps the word syllable by syllable, then the arcs appear and light
+   * up one by one while he says them.
+   */
+  const TIMES = { 1: "Einmal", 2: "Zweimal", 3: "Dreimal", 4: "Viermal", 5: "Fünfmal" };
+  function clapMarkup(q, listen) {
+    const picture = `<div class="word-picture${q.picture ? "" : " no-picture"}" id="word-picture" aria-hidden="true">${q.picture ? q.icon : "👂"}</div>`;
+    const arcs = q.syllables.map((syllable, i) => `<span class="syllable arc" data-syllable="${i}">${syllable}</span>`).join("");
+    const cards = q.choices
+      .map(
+        (count) =>
+          `<button class="letter-button clap-card" data-answer="${count}" aria-label="${TIMES[count]} klatschen"><span class="claps" aria-hidden="true">${"<span>👏</span>".repeat(Number(count))}</span></button>`,
+      )
+      .join("");
+    return `${picture}${listen("Wort anhören")}<div class="syllable-row" id="syllable-help" hidden>${arcs}</div><div class="answer-choices clap-choices">${cards}</div>`;
+  }
+  function clapHint(q, n, picked, root) {
+    const named = picked ? { text: `${TIMES[picked]} klatschen passt nicht.`, speech: `${TIMES[picked]} klatschen passt nicht.` } : null;
+    const claps = q.syllables.map((syllable, i) => ({ de: syllable, highlight: `[data-syllable="${i}"]` }));
+    let tip;
+    if (n === 1) tip = { text: "Klatsch mit Momo!", speech: ["Klatsch mit Momo:", ...q.syllables] };
+    else {
+      root.querySelector("#syllable-help").hidden = false;
+      if (n >= 3) root.querySelector(`[data-answer="${q.answer}"]`)?.classList.add("hint");
+      tip = { text: "Schau: Für jede Silbe ein Bogen.", speech: ["Schau, für jede Silbe ein Bogen:", ...claps] };
+    }
+    return {
+      text: [named?.text, tip.text].filter(Boolean).join(" "),
+      speech: [named?.speech, ...tip.speech].filter(Boolean),
+      replay: null,
+    };
+  }
   function instruction(q) {
+    if (q.mode === "clap") return same("Hör gut zu und klatsch mit! Wie oft klatschst du bei dem Wort?");
+    if (q.mode === "rhyme")
+      return same(
+        q.ask === "odd"
+          ? "Hör gut zu! Zwei Wörter klingen am Ende gleich, sie reimen sich. Ein Wort passt nicht dazu."
+          : "Hör gut zu! Wörter reimen sich, wenn sie am Ende gleich klingen. Wie Kanne und Tanne.",
+      );
     if (q.mode === "ending")
       return q.ask === "ending"
         ? same("Hör gut zu: Wie endet das Wort?")
@@ -301,6 +386,8 @@
   }
   const gapMark = '<span class="merk-gap" data-reveal>?</span>';
   function markup(q, listen) {
+    if (q.mode === "rhyme") return rhymeMarkup(q, listen);
+    if (q.mode === "clap") return clapMarkup(q, listen);
     if (q.mode === "abcwords") return abcWordsMarkup(q);
     if (q.mode === "capital") return capitalMarkup(q, listen);
     if (q.mode === "article" || q.mode === "plural") return nounMarkup(q, listen);
@@ -342,6 +429,13 @@
   }
 
   function reveal(q, root, value) {
+    // Rhymes: the words appear under the pictures after solving.
+    if (q.mode === "rhyme") return root.querySelector("#rhyme-choices")?.classList.add("labeled");
+    // Claps: the syllable arcs appear after solving.
+    if (q.mode === "clap") {
+      root.querySelector("#syllable-help").hidden = false;
+      return;
+    }
     if (q.mode === "abcwords" || q.mode === "capital") return tappedReveal(q, root, value);
     if (q.mode === "article" || q.mode === "plural") return nounReveal(q, root, value);
     if (q.mode === "wordtype") {
@@ -378,6 +472,8 @@
    * the lengthened word), and for counting the syllable arcs appear.
    */
   function hint(q, n, picked, root) {
+    if (q.mode === "rhyme") return rhymeHint(q, n, picked, root);
+    if (q.mode === "clap") return clapHint(q, n, picked, root);
     if (q.mode === "abcwords" || q.mode === "capital") return tappedHint(q, n, picked, root);
     let tip;
     if (q.mode === "syllables") {
