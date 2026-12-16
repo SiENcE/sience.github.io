@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Amberstar editor (Atari ST)</title>
+<meta name="description" content="Browser-based editor for Amberstar (Thalion, Atari ST): maps, events, texts, characters, items, the start party. Unofficial fan tool, bring your own game files.">
+<style>
+  :root { color-scheme: dark; }
+  [hidden] { display:none !important; }
+  body { margin:0; font:13px system-ui, sans-serif; background:#1b1d2a; color:#dde; display:flex; flex-direction:column; height:100vh; }
+  header { padding:6px 10px; background:#272a3d; display:flex; gap:8px 14px; align-items:center; flex-wrap:wrap; }
+  header h1 { font-size:15px; margin:0 6px 0 0; font-weight:600; }
+  .grp { display:flex; gap:5px; align-items:center; flex-wrap:wrap; }
+  .sep { width:1px; align-self:stretch; background:#4a4e70; margin:0 4px; }
+  .spacer { flex:1; }
+  button, select, input[type=number], input[type=text], input[type=search], textarea { background:#3a3f5c; color:#eef; border:1px solid #555a7a; padding:3px 8px; border-radius:3px; font:inherit; }
+  textarea { font:12px/1.4 monospace; resize:vertical; }
+  button:hover:not(:disabled) { background:#4a5078; cursor:pointer; }
+  button:disabled, select:disabled, input:disabled { opacity:.45; cursor:default; }
+  button.on { background:#6a73c8; }
+  button.primary { background:#3f7a4a; border-color:#5aa468; } button.primary:hover:not(:disabled) { background:#4f9a5c; }
+  #tabs { display:flex; flex-wrap:wrap; background:#222538; border-bottom:1px solid #333a58; padding:0 6px; }
+  #tabs button { border-radius:0; border:0; border-bottom:2px solid transparent; background:none; padding:6px 12px; white-space:nowrap; }
+  #tabs button.on { border-bottom-color:#7cf; background:#2a2f4c; }
+  #tabs button .badge { background:#a33; color:#fff; border-radius:8px; padding:0 5px; margin-left:4px; font-size:11px; } #tabs button .badge.w { background:#a80; }
+  main { flex:1; display:flex; min-height:0; }
+  main.nolist #side { display:none; }
+  #side { width:330px; min-width:220px; display:flex; flex-direction:column; background:#20233a; border-right:1px solid #333a58; }
+  #detail { flex:1; min-width:0; display:flex; flex-direction:column; }
+  .pane { display:none; flex:1; overflow:auto; padding:6px 10px; min-height:0; } .pane.on { display:block; }
+  #side .pane { padding:6px 8px; }
+  table { border-collapse:collapse; font-size:12px; }
+  table.list { width:100%; }
+  th, td { padding:1px 5px; border-bottom:1px solid #333a58; text-align:left; vertical-align:middle; }
+  th { color:#aab; font-weight:600; position:sticky; top:0; background:#20233a; }
+  table.list tbody tr { cursor:pointer; } table.list tbody tr:hover { background:#2c3350; } table.list tbody tr.sel { background:#3d4580; }
+  tr.warnrow td { color:#fc6; }
+  #l-maps td, #l-chars td { white-space:nowrap; }
+  td.num, th.num { text-align:right; font-family:monospace; }
+  .mono { font-family:monospace; }
+  .ed { color:#fc6; }
+  .hint { color:#99a; font-size:12px; margin:4px 0; }
+  h3 { margin:6px 0 6px; font-size:15px; color:#cde; }
+  h4 { margin:12px 0 4px; font-size:13px; color:#cde; }
+  .box { border:1px solid #333a58; background:#1a1d2e; padding:6px 10px; margin:4px 0 10px; border-radius:3px; }
+  details.box > summary { cursor:pointer; color:#cde; }
+  a.lnk { color:#7cf; cursor:pointer; text-decoration:underline; }
+  .bad { color:#f66; } .good { color:#7d9; } .warn { color:#fc6; }
+  .bar { display:flex; gap:5px; align-items:center; flex-wrap:wrap; margin:4px 0; } .bar .sep { align-self:stretch; }
+  #footer { display:flex; align-items:center; background:#272a3d; padding:0 10px; gap:14px; }
+  #copyright { color:#99a; font-size:12px; padding-right:12px; border-right:1px solid #4a4e70; }
+  #status { flex:1; padding:4px 0; font-family:monospace; min-height:1.3em; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  #welcome { position:fixed; inset:0; background:rgba(16,17,26,.96); z-index:10; display:flex; align-items:center; justify-content:center; }
+  #welcome .wbox { max-width:620px; padding:24px 32px; background:#272a3d; border:1px solid #555a7a; border-radius:8px; text-align:center; }
+  #welcome .wbtns { display:flex; gap:10px; justify-content:center; flex-wrap:wrap; } #welcome .wbtns button { padding:8px 16px; font-size:14px; }
+  #welcome.drag .wbox { border-color:#7cf; background:#2c3350; }
+  #welcome h2 { margin:0 0 8px; } #welcome p { color:#aab; line-height:1.5; }
+  #langgrp { position:relative; z-index:11; } /* help and language work on the welcome screen too */
+  #welcomeErr { white-space:pre-line; text-align:left; }
+  canvas { image-rendering:pixelated; }
+  .hex { font:12px/1.35 monospace; white-space:pre; }
+  .hex .chg { color:#fc6; background:#3a3420; }
+  .form { display:grid; grid-template-columns:minmax(150px, max-content) 1fr; gap:3px 10px; align-items:center; }
+  .form label { color:#aab; cursor:help; } .form .st { color:#778; font-size:11px; margin-left:6px; }
+  input.ed, textarea.ed { border-color:#fc6; color:#fc6; }
+  .bits label { margin-right:8px; white-space:nowrap; color:#ccd; cursor:pointer; }
+  .pb { display:flex; gap:8px; padding:3px 4px; border-bottom:1px solid #333a58; } .pb .sev { flex:none; width:5.2em; font-weight:600; }
+  .pb.error .sev { color:#f66; } .pb.warn .sev { color:#fc6; } .pb.info .sev { color:#99a; }
+  /* maps */
+  .maprow { display:flex; gap:10px; align-items:flex-start; }
+  .mapwrap { overflow:auto; max-height:62vh; max-width:70%; border:1px solid #333a58; background:#000; flex:none; }
+  .mapwrap canvas { display:block; cursor:crosshair; }
+  .mapside { flex:1; min-width:220px; }
+  .maprow.m3d .mapwrap { flex:0 1 auto; max-width:none; min-width:160px; }
+  #view3d { flex:none; width:296px; margin:0; }
+  #worldRow { display:flex; gap:8px; height:calc(100vh - 150px); min-height:320px; margin-top:6px; }
+  #worldWrap { flex:1; min-width:0; border:1px solid #333a58; background:#0c1211; overflow:hidden; }
+  #worldCv { display:block; cursor:grab; }
+  #worldInfo { width:300px; flex:none; overflow:auto; }
+  #worldInfo h4 { margin:10px 0 4px; } #worldPlaces div, #worldOut div, #worldIn div { padding:1px 0; }
+  .v3dpad { display:grid; grid-template-columns:repeat(3, 40px) auto; gap:3px; align-items:center; }
+  .v3dpad label { grid-column:4; grid-row:1; }
+  .pgrid { display:flex; flex-wrap:wrap; gap:2px; max-height:40vh; overflow:auto; }
+  .pgrid canvas { width:32px; height:32px; border:1px solid #333a58; cursor:pointer; background:#000; } .pgrid canvas.sel { border-color:#ff0; outline:1px solid #ff0; }
+  .pgrid .pnum { min-width:2.6em; padding:1px 3px; font:11px monospace; color:#fff; } .pgrid .pnum.on { outline:2px solid #ff0; }
+  .pgrid .pthumb { padding:1px; background:#000; display:inline-flex; flex-direction:column; align-items:center; font:10px monospace; color:#ccc; } .pgrid .pthumb.on { outline:2px solid #ff0; }
+  .evlist { max-height:220px; overflow:auto; }
+  .preview { color:#9d9; font:12px/1.4 monospace; }
+  pre.preview { margin:0; padding:4px 8px; background:#12141f; border:1px solid #333a58; white-space:pre; min-width:22em; }
+  /* texts */
+  .tblock { margin:6px 0 10px; } .thead { color:#aab; margin-bottom:2px; } .trow { display:flex; gap:8px; align-items:flex-start; flex-wrap:wrap; }
+  /* characters, items */
+  .charhead { display:flex; gap:12px; align-items:center; }
+  .charhead canvas { border:1px solid #333a58; }
+  .inv { display:flex; gap:12px; align-items:flex-start; flex-wrap:wrap; }
+  .itemed { flex:1; min-width:380px; }
+  .noicon { display:inline-block; width:16px; height:16px; }
+  .words { display:flex; flex-wrap:wrap; gap:3px; max-height:30vh; overflow:auto; } .chip { background:#2c3350; padding:1px 6px; border-radius:8px; font:12px monospace; }
+  .gfxgrid { display:flex; flex-wrap:wrap; gap:4px; } .gfxgrid figure { margin:0; text-align:center; font-size:11px; color:#99a; cursor:default; }
+  .gfxgrid canvas { display:block; border:1px solid #333a58; }
+  .gfxgrid figure.sel canvas { outline:2px solid #fc6; } .gfxgrid figure[onclick], #d-gfx .gfxgrid figure { cursor:pointer; }
+  #monScene canvas { display:block; margin:6px 0; border:1px solid #333a58; image-rendering:pixelated; }
+  .grouptab td { vertical-align:middle; } .grouptab canvas { vertical-align:middle; image-rendering:pixelated; }
+  .swatches { display:flex; flex-wrap:wrap; gap:1px; margin:2px 0 6px; } .swatches span { width:14px; height:14px; display:inline-block; }
+  .archrow { display:flex; gap:12px; align-items:flex-start; } .archlist { max-height:70vh; overflow:auto; flex:none; }
+  /* help window */
+  #helpmodal { position:fixed; inset:0; z-index:30; background:rgba(8,9,16,.78); display:flex; align-items:center; justify-content:center; }
+  #helpmodal .hbox { width:min(1020px, 94vw); height:min(720px, 90vh); background:#20233a; border:1px solid #555a7a; border-radius:8px; display:flex; overflow:hidden; box-shadow:0 12px 48px rgba(0,0,0,.6); }
+  #helpnav { width:225px; flex:none; background:#1a1d2e; padding:10px 8px; display:flex; flex-direction:column; gap:2px; overflow:auto; }
+  #helpnav button { text-align:left; background:transparent; border:0; border-radius:5px; padding:7px 10px; }
+  #helpnav button:hover { background:#2c3350; } #helpnav button.on { background:#4b55a8; }
+  #helpnav .ico { display:inline-block; width:1.6em; }
+  #helpmain { flex:1; display:flex; flex-direction:column; min-width:0; position:relative; }
+  #helpcontent { flex:1; overflow:auto; padding:18px 28px 12px; line-height:1.55; font-size:14px; }
+  #helpcontent h3 { margin:0 34px 10px 0; font-size:21px; color:#fff; border-bottom:1px solid #4a4e70; padding-bottom:8px; }
+  #helpcontent h4 { margin:18px 0 6px; font-size:14px; color:#9db4ff; }
+  #helpcontent p { margin:8px 0; } #helpcontent ul, #helpcontent ol { margin:6px 0; padding-left:22px; } #helpcontent li { margin:4px 0; }
+  #helpcontent code { background:#12141f; padding:1px 5px; border-radius:3px; color:#ffd98a; }
+  #helpmodal kbd { background:#3a3f5c; border:1px solid #555a7a; border-bottom-width:2px; border-radius:4px; padding:0 5px; font:12px monospace; }
+  #helpcontent .callout { margin:12px 0; padding:9px 14px; border-radius:5px; border-left:4px solid; }
+  #helpcontent .callout.tip { background:#1f3a2e; border-color:#4fbf7f; } #helpcontent .callout.warn { background:#3d2f1b; border-color:#e6a23c; color:inherit; }
+  #helpcontent table.keys { width:100%; font-size:13px; } #helpcontent table.keys td { padding:5px 8px; } #helpcontent table.keys td:first-child { width:36%; white-space:nowrap; }
+  #helpbar { display:flex; align-items:center; gap:10px; padding:9px 18px; background:#1a1d2e; border-top:1px solid #333a58; }
+  #helptip { flex:1; }
+  #helpclose { position:absolute; right:12px; top:12px; width:30px; height:30px; padding:0; font-size:18px; border-radius:15px; }
+</style>
+</head>
+<body>
+<header>
+  <h1 data-i18n="Amberstar editor (Atari ST)">Amberstar editor (Atari ST)</h1>
+  <div class="grp"><button id="btnLoad" data-i18n="Open folder…">Open folder…</button><button id="btnFiles" data-i18n="Open files / disk images…">Open files / disk images…</button><span id="gamename" class="hint"></span>
+    <input type="file" id="dirpick" webkitdirectory directory multiple hidden><input type="file" id="filepick" multiple hidden></div>
+  <div class="sep"></div>
+  <div class="grp"><button id="btnUndo" disabled title="Undo (Ctrl+Z)">↶</button><button id="btnRedo" disabled title="Redo (Ctrl+Y)">↷</button><span id="edcount" class="hint"></span></div>
+  <div class="spacer"></div>
+  <div class="grp"><button id="btnproj" disabled data-i18n="Open project…">Open project…</button><button id="saveproj" disabled data-i18n="Save project">Save project</button><button id="savezip" class="primary" disabled data-i18n="Save changed files (ZIP)">Save changed files (ZIP)</button><input type="file" id="projfile" accept=".json,application/json" hidden></div>
+  <div class="sep"></div>
+  <div class="grp" id="langgrp"><button id="helpbtn" title="F1">? <span data-i18n="Help">Help</span></button><button id="langEn">EN</button><button id="langDe">DE</button></div>
+</header>
+<nav id="tabs">
+  <button data-tab="maps" class="on" data-i18n="Maps">Maps</button>
+  <button data-tab="world" data-i18n="World">World</button>
+  <button data-tab="texts" data-i18n="Texts">Texts</button>
+  <button data-tab="chars" data-i18n="Characters">Characters</button>
+  <button data-tab="monsters" data-i18n="Monsters">Monsters</button>
+  <button data-tab="items" data-i18n="Chests & merchants">Chests &amp; merchants</button>
+  <button data-tab="party" data-i18n="Start party">Start party</button>
+  <button data-tab="rules" data-i18n="Game rules">Game rules</button>
+  <button data-tab="dict" data-i18n="Dictionary">Dictionary</button>
+  <button data-tab="gfx" data-i18n="Graphics">Graphics</button>
+  <button data-tab="music" data-i18n="Music">Music</button>
+  <button data-tab="archives" data-i18n="Amberfiles">Amberfiles</button>
+  <button data-tab="problems" data-i18n="Problems">Problems</button>
+  <button data-tab="info" data-i18n="Info">Info</button>
+</nav>
+<main id="main">
+  <div id="side">
+    <div class="pane on" id="l-maps"></div>
+    <div class="pane" id="l-texts"></div>
+    <div class="pane" id="l-chars"></div>
+    <div class="pane" id="l-monsters"></div>
+    <div class="pane" id="l-rules"></div>
+    <div class="pane" id="l-items"></div>
+    <div class="pane" id="l-dict"></div>
+    <div class="pane" id="l-gfx"></div>
+    <div class="pane" id="l-music"></div>
+    <div class="pane" id="l-archives"></div>
+  </div>
+  <div id="detail">
+    <div class="pane on" id="d-maps"></div>
+    <div class="pane" id="d-world"></div>
+    <div class="pane" id="d-texts"></div>
+    <div class="pane" id="d-chars"></div>
+    <div class="pane" id="d-monsters"></div>
+    <div class="pane" id="d-rules"></div>
+    <div class="pane" id="d-items"></div>
+    <div class="pane" id="d-party"></div>
+    <div class="pane" id="d-dict"></div>
+    <div class="pane" id="d-gfx"></div>
+    <div class="pane" id="d-music"></div>
+    <div class="pane" id="d-archives"></div>
+    <div class="pane" id="d-problems"></div>
+    <div class="pane" id="d-info"></div>
+  </div>
+</main>
+<datalist id="wordlist"></datalist>
+<div id="footer"><div id="copyright" data-i18n="unofficial fan tool, bring your own game files">unofficial fan tool, bring your own game files</div><div id="status"></div></div>
+<div id="welcome"><div class="wbox" id="welcomeBox">
+  <h2 data-i18n="Open your own Amberstar game files">Open your own Amberstar game files</h2>
+  <p data-i18n="Amberstar (Thalion, Atari ST), German or English: the three disk images (.st), the files from the disks, or the game folder of the development build (game/de/AMBRFILE). Everything is decoded here in the browser; nothing is uploaded and no game data is part of this page.">Amberstar (Thalion, Atari ST), German or English: the three disk images (.st), the files from the disks, or the game folder of the development build (game/de/AMBRFILE). Everything is decoded here in the browser; nothing is uploaded and no game data is part of this page.</p>
+  <p class="wbtns"><button id="welcomeFolder" class="primary" data-i18n="Choose a folder (e.g. AMBRFILE)…">Choose a folder (e.g. AMBRFILE)…</button>
+    <button id="welcomeFiles" data-i18n="Choose files / disk images (.st)…">Choose files / disk images (.st)…</button></p>
+  <p data-i18n="Or drop the folder, the files or the disk images here.">Or drop the folder, the files or the disk images here.</p>
+  <p><button id="welcomehelp">? <span data-i18n="Help">Help</span></button></p>
+  <p id="welcomeErr" class="bad"></p>
+</div></div>
+<div id="helpmodal" hidden><div class="hbox" role="dialog" aria-modal="true" aria-labelledby="helpbtn">
+  <div id="helpnav"></div>
+  <div id="helpmain"><button id="helpclose" aria-label="×" title="Esc">×</button><div id="helpcontent"></div>
+    <div id="helpbar"><span id="helptip"></span><button id="helpnext" data-i18n="Next tip">Next tip</button></div></div>
+</div></div>
+<script src="codec.js"></script>
+<script src="formats.js"></script>
+<script src="records.js"></script>
+<script src="program.js"></script>
+<script src="data.js"></script>
+<script src="edits.js"></script>
+<script src="music.js"></script>
+<script src="build.js"></script>
+<script src="world.js"></script>
+<script src="i18n.js"></script>
+<script src="app.js"></script>
+<script src="help.js"></script>
+</body>
+</html>
