@@ -467,6 +467,9 @@ main {
 .subject-card.rose .subject-icon {
   background: #f8e1e4;
 }
+.subject-card.yellow .subject-icon {
+  background: #fbefc9;
+}
 .subject-title {
   font-size: 1.8rem;
   font-weight: 800;
@@ -4514,6 +4517,433 @@ body:has(dialog[open]) {
     transform: scale(0.9);
   }
 }
+/* ---------- Preschool games of vorschule.js ---------- */
+/* Amounts on number cards show on the first levels or as help. */
+.no-dots .pre-dots {
+  display: none;
+}
+.mini-carton {
+  width: 34px;
+  height: 16px;
+  border: 2px solid #8a6a3c;
+  border-radius: 4px;
+  background: radial-gradient(circle, #f7e3c0 1.9px, transparent 2.4px) 0 0 / 6px 6px #b48a50;
+}
+.mini-carton.big {
+  width: 64px;
+  height: 28px;
+  background-size: 12px 12px;
+  background-image: radial-gradient(circle, #fbeed6 3.8px, transparent 4.4px);
+}
+/* Rows: patterns and numbers; tiles shrink so a row always stays one line. */
+.tile-row {
+  --tile: min(60px, calc((min(100vw, 560px) - 84px) / var(--n) - 4px));
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 4px;
+  margin: 14px 0 8px;
+}
+.row-tile {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: var(--tile);
+  height: calc(var(--tile) * 1.15);
+  border-radius: 12px;
+  background: #fafbf5;
+  border: 2px solid #dfe6d3;
+  font-size: calc(var(--tile) * 0.62);
+  line-height: 1;
+}
+/* Pattern pictures need the whole tile on small screens. */
+.tile-row.pattern {
+  --tile: min(60px, calc((min(100vw, 560px) - 62px) / var(--n) - 3px));
+  gap: 3px;
+}
+.tile-row.pattern .row-tile {
+  border-color: transparent;
+  background: none;
+  border-width: 0;
+  font-size: calc(var(--tile) * 0.74);
+}
+.tile-row.pattern .row-tile.gap {
+  border-width: 3px;
+  border-color: #c3a14a;
+  background: #fff8e3;
+}
+.tile-row.pattern .row-tile.gap.found {
+  border-color: #8fb575;
+  background: #dcedc6;
+}
+.tile-row.pattern .row-tile.sounding {
+  background: #ffe7a3;
+}
+.tile-row.numbers .row-tile {
+  font-weight: 800;
+  color: #45603e;
+}
+.row-tile.gap {
+  border: 3px dashed #c3a14a;
+  background: #fff8e3;
+  color: #7a6122;
+  font-weight: 800;
+}
+.row-tile.gap.found {
+  border-style: solid;
+  border-color: #8fb575;
+  background: #dcedc6;
+}
+.row-rocket {
+  font-size: calc(var(--tile) * 0.8);
+  line-height: 1;
+}
+/* Digits and quantities */
+.big-digit {
+  margin: 4px auto 8px;
+  font-size: 5rem;
+  font-weight: 800;
+  line-height: 1.1;
+  text-align: center;
+  color: #45603e;
+}
+.digit-dots {
+  max-width: none;
+  margin: 0 auto 8px;
+}
+.digit-dots[hidden] {
+  display: none;
+}
+.digit-dots .pre-dot {
+  width: 20px;
+  height: 20px;
+}
+.thing-set {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  width: 96px;
+  font-size: 1.7rem;
+  line-height: 1.25;
+}
+/* Dazu und weg */
+.sum-scene {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 12px;
+  margin: 10px auto;
+}
+.sum-scene[hidden] {
+  display: none;
+}
+/* Rows of five, so ten is seen as twice five. */
+.sum-group {
+  display: grid;
+  grid-template-columns: repeat(var(--cols), auto);
+  justify-items: center;
+  align-content: center;
+  gap: 2px 4px;
+  min-height: 76px;
+  padding: 10px 14px;
+  border-radius: 18px;
+  border: 2px solid #dfe6d3;
+  background: #fafbf5;
+}
+.sum-group .sum-b {
+  display: contents;
+}
+.sum-thing {
+  position: relative;
+  font-size: 2.3rem;
+  line-height: 1.2;
+}
+.sum-thing.gone {
+  filter: grayscale(0.8) opacity(0.4);
+}
+.sum-thing.gone::after {
+  content: "";
+  position: absolute;
+  inset: 45% -2px auto;
+  height: 5px;
+  border-radius: 3px;
+  background: #7c2d2d;
+  transform: rotate(-38deg);
+}
+.sum-equation {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 12px;
+  margin: 10px 0;
+  font-size: 2.6rem;
+  font-weight: 800;
+  color: #45603e;
+}
+.sum-gap {
+  min-width: 1.6em;
+  border: 3px dashed #c3a14a;
+  border-radius: 14px;
+  background: #fff8e3;
+  color: #7a6122;
+  text-align: center;
+}
+.sum-gap.found {
+  border-style: solid;
+  border-color: #8fb575;
+  background: #dcedc6;
+}
+/* Zehner-Karton */
+.egg {
+  display: block;
+  width: 22px;
+  height: 28px;
+  border-radius: 50% 50% 50% 50% / 60% 60% 40% 40%;
+  background: radial-gradient(circle at 38% 34%, #fffaf0, #f3d9b1 75%);
+  border: 1.5px solid #c79a5b;
+}
+.egg.empty {
+  border: 2px dashed #8a6a3c;
+  background: #a07840;
+}
+.carton {
+  display: inline-grid;
+  grid-template-columns: repeat(5, auto);
+  gap: 4px;
+  padding: 7px;
+  border-radius: 10px;
+  border: 3px solid #8a6a3c;
+  background: #c29a60;
+}
+#carton {
+  display: grid;
+  width: fit-content;
+  gap: 6px;
+  margin: 10px auto;
+  padding: 10px;
+}
+#carton .egg {
+  width: 32px;
+  height: 40px;
+}
+#carton.full {
+  border-color: #3d8b4f;
+  box-shadow: 0 0 0 4px #cfe6c4;
+}
+.egg-scene {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 10px;
+  margin: 10px auto;
+  max-width: 480px;
+}
+.loose-eggs {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 5px;
+  max-width: 150px;
+}
+#loose-eggs {
+  max-width: 400px;
+  min-height: 58px;
+  margin: 6px auto;
+}
+.egg-button {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 54px;
+  border: 0;
+  border-radius: 14px;
+  background: transparent;
+}
+.egg-button[hidden] {
+  display: none;
+}
+.egg-button .egg {
+  width: 32px;
+  height: 40px;
+}
+.egg-button.packed {
+  visibility: hidden;
+}
+.to-pack .egg-button:hover {
+  background: #eef3e4;
+}
+.ten-digits {
+  display: flex;
+  justify-content: center;
+  gap: 10px;
+  margin: 8px auto;
+}
+.ten-digits[hidden] {
+  display: none;
+}
+.ten-digit {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 6px;
+  width: 92px;
+  padding: 8px;
+  border-radius: 16px;
+  border: 2px solid #dfe6d3;
+  background: #fff;
+}
+.ten-digit strong {
+  font-size: 2.8rem;
+  line-height: 1;
+  color: #45603e;
+}
+.ten-digit .egg {
+  height: 28px;
+}
+.egg-card {
+  width: auto;
+  min-width: 150px;
+  max-width: 250px;
+  padding: 10px;
+}
+.egg-card .egg-scene {
+  margin: 0;
+  gap: 6px;
+}
+.egg-card .egg {
+  width: 13px;
+  height: 17px;
+}
+.egg-card .carton {
+  gap: 2px;
+  padding: 4px;
+  border-width: 2px;
+}
+/* Schatten-Rätsel: the pictures themselves, blackened. */
+.shadow-target {
+  margin: 6px auto;
+  width: fit-content;
+  font-size: 6.5rem;
+  line-height: 1.15;
+}
+.shadow {
+  filter: brightness(0);
+  transition: filter 0.4s;
+}
+.shadow.half {
+  filter: brightness(0.45);
+}
+.shadow.lit {
+  filter: none;
+}
+/* Was weißt du? */
+.quiz-question {
+  margin: 4px auto 8px;
+  max-width: 30ch;
+  font-size: 1.2rem;
+  font-weight: 700;
+  text-align: center;
+}
+/* Der Reihe nach */
+.story-slots {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 6px;
+  margin: 12px 0;
+}
+.story-slot {
+  display: grid;
+  place-items: center;
+  flex: 0 1 76px;
+  min-width: 0;
+  height: 80px;
+  border: 3px dashed #c9d3bf;
+  border-radius: 16px;
+  font-size: 1.6rem;
+  font-weight: 800;
+  line-height: 1;
+  color: #66755f;
+}
+.story-slot.filled {
+  border: 2px solid #8fb575;
+  background: #eef6e4;
+  font-size: 2.6rem;
+}
+.story-arrow {
+  color: #66755f;
+}
+/* The same thing in several sizes (--size: 0.3 to 1). */
+.choice-icon[style] {
+  font-size: calc(4.1rem * var(--size));
+}
+.story-slot span[style] {
+  font-size: calc(3rem * var(--size));
+}
+/* Pictures already in the row step back. */
+#task-area[data-mode="story"] .picture-button:disabled {
+  opacity: 0.3;
+}
+#pre-choices .choice-caption {
+  max-width: 104px;
+  line-height: 1.15;
+  hyphens: auto;
+}
+/* What lights up while Momo names or counts it */
+.row-tile.sounding,
+.sum-group.sounding,
+.ten-digit.sounding {
+  background: #fff3c9;
+  border-color: var(--gold);
+}
+.carton.sounding {
+  border-color: var(--gold);
+  box-shadow: 0 0 0 4px #ffe7a3;
+}
+.sum-group .sum-b.sounding .sum-thing,
+.sum-thing.sounding,
+.egg.sounding,
+.egg-button.sounding,
+.loose-eggs.sounding .egg,
+.pre-dot.sounding {
+  outline: 4px solid var(--gold);
+  outline-offset: 2px;
+  border-radius: 14px;
+}
+@media (max-width: 480px) {
+  .story-slots {
+    gap: 3px;
+  }
+  .story-arrow {
+    font-size: 0.8rem;
+  }
+  .story-slot.filled {
+    font-size: 2.1rem;
+  }
+  .story-slot span[style] {
+    font-size: calc(2.4rem * var(--size));
+  }
+  .choice-icon[style] {
+    font-size: calc(3.2rem * var(--size));
+  }
+  .sum-thing {
+    font-size: 1.9rem;
+  }
+  .thing-set {
+    width: 68px;
+    font-size: 1.25rem;
+  }
+  #pre-choices .choice-caption {
+    max-width: 84px;
+    font-size: 0.78rem;
+  }
+  #carton .egg {
+    width: 28px;
+    height: 35px;
+  }
+}
+
 /* "Neu" on games never opened, and on the cards leading to them */
 .subject-card {
   position: relative;

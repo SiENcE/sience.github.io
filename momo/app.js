@@ -5,15 +5,11 @@
   const M = window.WieseMath;
   const D = window.WieseDeutsch;
   const E = window.WieseEnglish;
-  // Games whose view lives in math.js, deutsch.js or english.js (same interface).
+  const V = window.WieseVorschule;
+  // Games whose view lives in vorschule.js, math.js, deutsch.js or english.js
+  // (same interface). Preschool maths comes before the rest of the math games.
   const viewFor = (mode) =>
-    C.MATH_GAMES.includes(mode)
-      ? M
-      : D.MODES.includes(mode)
-        ? D
-        : E.MODES.includes(mode)
-          ? E
-          : null;
+    [V, D, E].find((view) => view.MODES.includes(mode)) || (C.MATH_GAMES.includes(mode) ? M : null);
   const $ = (selector) => document.querySelector(selector);
   const $$ = (selector) => [...document.querySelectorAll(selector)];
   // The app was called "Wörterwiese" before; the key stays, so saves are kept.
@@ -691,6 +687,8 @@
         );
         $("#build-done").addEventListener("click", () => checkBuild($("#build-done")));
       }
+      // Views with their own steps before the answer (filling the egg carton).
+      viewFor(mode).bind?.(q, task, speak);
       // Zähl mit Momo: every thing is tapped once, then the cards appear.
       $$("#task-area [data-thing]").forEach((thing) =>
         thing.addEventListener("click", () => tapThing(thing)),
@@ -804,14 +802,15 @@
   function answer(letter, button) {
     if (!game || game.answered) return;
     const q = game.question;
-    if (game.mode === "abcwords" || game.mode === "capital") {
-      // Word cards in ABC order, or the words of a sentence that get a capital.
-      const cards = game.mode === "abcwords";
+    if (["abcwords", "capital", "story"].includes(game.mode)) {
+      // Word cards in ABC order, pictures in their order, or the words of a
+      // sentence that get a capital.
+      const cards = game.mode !== "capital";
       const right = cards
         ? letter === q.order[game.filled.length]
         : q.answers.includes(letter) && !game.filled.includes(letter);
       if (!right) return mistake(cards ? null : button, button, letter);
-      D.reveal(q, $("#task-area"), letter);
+      viewFor(game.mode).reveal(q, $("#task-area"), letter);
       game.filled.push(letter);
       button.disabled = true;
       if (game.filled.length === (cards ? q.order : q.answers).length) return solved();
@@ -1130,8 +1129,11 @@
       message = `${q.explain.text} ${message}`;
       before = [q.explain.speech];
     }
-    // Brief mode: explanations only after mistakes.
-    if (brief && firstTry) before = [];
+    // Brief mode: explanations only after mistakes. Facts that are the point of
+    // a game ("always") are kept, longer lessons ("once") once per round.
+    const keep = q.explain?.always || (q.explain?.once && !game.lessonSaid);
+    if (q.explain?.once) game.lessonSaid = true;
+    if (brief && firstTry && !keep) before = [];
     const spoken = [...before, ...praiseSpoken];
     if (game.alternative)
       message += ` So klingt auch ${displayLetter(game.alternative)}. Meistens schreibt man aber ${displayLetter(game.question.answer)}.`;

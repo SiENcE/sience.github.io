@@ -96,7 +96,7 @@
     if (wish && state.food[wish.id])
       return `Hast du ${wish.one} für mich? Das wünsche ich mir! ${wish.icon}`;
     if (mood === "sad") return "Mir ist langweilig. Spielst du mit mir? 💛";
-    if (wish && pet.full < 90) return `Ich träume von ${wish.one}. ${wish.icon}`;
+    if (wish && pet.full < 90) return `Ich träume von ${wish.dative}. ${wish.icon}`;
     if (mood === "happy") return "Juhu! Mir geht es richtig gut! 🐰";
     if (!plots.some((plot) => plot.crop) && state.stars >= C.CROPS[0].cost)
       return "Wollen wir etwas pflanzen? 🌱";

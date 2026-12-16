@@ -77,6 +77,14 @@
     { id: "tapcount", icon: "👆", title: "Zähl mit Momo", color: "mint", grades: { [PRESCHOOL]: 0 } },
     { id: "glance", icon: "🎲", title: "Auf einen Blick", color: "sky", grades: { [PRESCHOOL]: 0 } },
     { id: "where", icon: "🧭", title: "Wo ist Momo?", color: "lavender", grades: { [PRESCHOOL]: 0 } },
+    { id: "digits", icon: "🚀", title: "Zahlen bis 10", color: "rose", grades: { [PRESCHOOL]: 0 } },
+    { id: "addup", icon: "➕", title: "Dazu und weg", color: "yellow", grades: { [PRESCHOOL]: 0 } },
+    { id: "tenbox", icon: "🥚", title: "Zehner-Karton", color: "peach", grades: { [PRESCHOOL]: 0 } },
+    { id: "pattern", icon: "🌈", title: "Was kommt dann?", color: "mint", grades: { [PRESCHOOL]: 0 } },
+    { id: "oddone", icon: "🤔", title: "Was passt nicht?", color: "rose", grades: { [PRESCHOOL]: 0 } },
+    { id: "shadow", icon: "👤", title: "Schatten-Rätsel", color: "lavender", grades: { [PRESCHOOL]: 0 } },
+    { id: "quiz", icon: "🌍", title: "Was weißt du?", color: "yellow", grades: { [PRESCHOOL]: 0 } },
+    { id: "story", icon: "🐛", title: "Der Reihe nach", color: "sky", grades: { [PRESCHOOL]: 0 } },
     { id: "type", icon: "⌨️", title: "Hören & tippen", color: "peach", grades: { 1: 0, 2: 4 } },
     { id: "initial", icon: "🦊", title: "Anlaut-Detektiv", color: "mint", grades: { 1: 0, 2: 4 } },
     { id: "blend", icon: "🪄", title: "Laute-Zauber", color: "rose", grades: { 1: 0, 2: 3 } },
@@ -141,6 +149,8 @@
     { id: "deutsch", icon: "📖", title: "Deutsch", color: "mint" },
     { id: "mathe", icon: "🔢", title: "Mathe", color: "sky" },
     { id: "englisch", icon: "💬", title: "Englisch", color: "rose" },
+    // Preschool only: hidden from grade 1 on.
+    { id: "wissen", icon: "🦉", title: "Rätsel und Wissen", color: "yellow" },
   ];
   const CATEGORIES = [
     {
@@ -195,7 +205,7 @@
       title: "Mengen",
       report: "Mengen & Zählen",
       color: "peach",
-      games: ["tapcount", "glance", "count", "more", "venn"],
+      games: ["tapcount", "glance", "digits", "count", "more", "venn"],
     },
     {
       id: "position",
@@ -213,7 +223,7 @@
       title: "Zehner und Einer",
       report: "Zehner & Einer",
       color: "sky",
-      games: ["bundle", "place", "build", "abacus"],
+      games: ["tenbox", "bundle", "place", "build", "abacus"],
     },
     {
       id: "space",
@@ -258,7 +268,7 @@
       title: "Rechnen",
       report: "Rechnen",
       color: "rose",
-      games: ["calc", "cross", "packets", "dots", "mix", "column"],
+      games: ["addup", "calc", "cross", "packets", "dots", "mix", "column"],
     },
     {
       id: "times",
@@ -323,6 +333,24 @@
       color: "rose",
       games: ["ensimon", "ensay"],
     },
+    {
+      id: "logic",
+      subject: "wissen",
+      icon: "🧩",
+      title: "Rätsel",
+      report: "Logik & Muster",
+      color: "mint",
+      games: ["pattern", "oddone", "shadow"],
+    },
+    {
+      id: "knowledge",
+      subject: "wissen",
+      icon: "🌍",
+      title: "Wissen",
+      report: "Wissen & Reihenfolge",
+      color: "yellow",
+      games: ["quiz", "story"],
+    },
   ];
   const MATH_GAMES = CATEGORIES.filter((x) => x.subject === "mathe").flatMap(
     (x) => x.games,
@@ -367,6 +395,8 @@
     const first = firstGrade(mode);
     if (!(first !== 0 && (!grade || first <= grade))) return false;
     if (!grade || lastGrade(mode) >= grade) return true;
+    // Preschool games never stay for school children.
+    if (lastGrade(mode) < 1) return false;
     return !ACTIVITIES.some(
       (x) => subjectOf(x.id) === subjectOf(mode) && firstGrade(x.id) <= grade && lastGrade(x.id) >= grade,
     );
@@ -840,6 +870,78 @@
       { preps: ["auf", "unter", "neben", "vor", "hinter"], choices: 3, label: "alle außer in" },
       { preps: ["auf", "unter", "neben", "vor", "hinter", "in"], choices: 3, label: "auch in" },
       { preps: ["auf", "unter", "neben", "vor", "hinter", "in"], choices: 4, label: "alles, 4 Bilder" },
+    ],
+    // Preschool, logic: which picture continues (or completes) the row?
+    pattern: [
+      { units: ["AB"], colours: true, say: true, choices: 2, label: "zwei Farben im Wechsel" },
+      { units: ["AB"], choices: 3, label: "zwei Bilder im Wechsel" },
+      { units: ["AAB", "ABB"], choices: 3, label: "zwei gleiche, ein anderes" },
+      { units: ["ABC"], choices: 3, label: "drei Bilder im Wechsel" },
+      { units: ["AABB", "ABAC"], choices: 3, label: "längere Muster" },
+      { units: ["AB", "AAB", "ABB", "ABC"], gap: true, choices: 4, label: "Lücke in der Mitte, 4 Bilder" },
+    ],
+    // Preschool, logic: three belong together, one does not.
+    oddone: [
+      { kinds: ["far"], groups: ["animals", "fruit", "vehicles"], choices: 3, label: "Tiere, Obst, Fahrzeuge, 3 Bilder" },
+      { kinds: ["far"], groups: ["animals", "fruit", "vehicles", "clothes"], choices: 4, label: "auch Kleidung, 4 Bilder" },
+      { kinds: ["far"], groups: ["animals", "fruit", "clothes", "music", "tools"], choices: 4, label: "auch Instrumente und Werkzeug" },
+      { kinds: ["near"], choices: 4, label: "ähnliche Gruppen: Obst und Gemüse" },
+      { kinds: ["feature"], choices: 4, label: "eine Eigenschaft: kann fliegen, ist rot" },
+      { kinds: ["near", "feature"], choices: 4, label: "alles gemischt" },
+    ],
+    // Preschool, logic: shadows.
+    shadow: [
+      { asks: ["picture"], choices: 2, label: "Schatten, 2 Bilder" },
+      { asks: ["picture"], choices: 3, label: "Schatten, 3 Bilder" },
+      { asks: ["shadow"], choices: 3, label: "Bild, 3 Schatten" },
+      { asks: ["shadow"], choices: 4, label: "Bild, 4 Schatten" },
+      { asks: ["picture"], similar: true, choices: 3, label: "ähnliche Schatten, 3 Bilder" },
+      { asks: ["picture", "shadow"], similar: true, choices: 4, label: "ähnliche Schatten, 4 Karten" },
+    ],
+    // Preschool, knowledge: spoken questions, pictures as answers.
+    quiz: [
+      { topics: ["animals"], choices: 2, label: "Tiere, 2 Bilder" },
+      { topics: ["home"], choices: 3, label: "Dinge zu Hause" },
+      { topics: ["nature"], choices: 3, label: "Natur und Wetter" },
+      { topics: ["body"], choices: 3, label: "Körper, Gesundheit, Gefühle" },
+      { topics: ["people"], choices: 3, label: "Berufe und Straßenverkehr" },
+      { topics: ["animals", "home", "nature", "body", "people"], choices: 4, label: "alles gemischt, 4 Bilder" },
+    ],
+    // Preschool, knowledge: tap the pictures in order.
+    story: [
+      { kind: "size", count: 3, label: "3 Größen ordnen" },
+      { kind: "size", count: 4, label: "4 Größen ordnen" },
+      { kind: "story", count: 3, label: "Geschichten mit 3 Bildern" },
+      { kind: "animals", count: 3, label: "3 Tiere nach der Größe" },
+      { kind: "story", count: 4, label: "Geschichten mit 4 Bildern" },
+      { kind: "animals", count: 4, label: "4 Tiere nach der Größe" },
+    ],
+    // Preschool: the digits 1 to 10.
+    digits: [
+      { ask: "hear", max: 5, dots: true, choices: 3, label: "Zahlen bis 5 hören, mit Punkten" },
+      { ask: "hear", max: 10, twins: true, choices: 4, label: "Zahlen bis 10 hören" },
+      { ask: "quantity", max: 6, choices: 3, label: "Zahl und Menge bis 6" },
+      { ask: "next", max: 10, choices: 3, label: "Welche Zahl kommt danach?" },
+      { ask: "gap", max: 10, choices: 4, label: "Welche Zahl fehlt?" },
+      { ask: "back", max: 10, choices: 4, label: "rückwärts wie eine Rakete" },
+    ],
+    // Preschool: first plus and minus as little stories.
+    addup: [
+      { ops: ["+"], max: 5, dots: true, choices: 3, label: "Plus bis 5" },
+      { ops: ["-"], max: 5, dots: true, choices: 3, label: "Minus bis 5" },
+      { ops: ["+", "-"], max: 5, equation: true, choices: 3, label: "Plus und Minus bis 5 mit Rechenzeichen" },
+      { ops: ["+"], min: 6, max: 10, equation: true, choices: 3, label: "Plus bis 10" },
+      { ops: ["-"], min: 6, max: 10, equation: true, choices: 3, label: "Minus bis 10" },
+      { ops: ["+", "-"], min: 4, max: 10, equation: true, pictures: false, choices: 4, label: "bis 10 nur mit Zahlen" },
+    ],
+    // Preschool: ten eggs fill a carton – how tens and ones make a number.
+    tenbox: [
+      { ask: "pack", min: 10, max: 12, dots: true, choices: 3, label: "Karton füllen, bis 12" },
+      { ask: "pack", min: 11, max: 15, dots: true, choices: 3, label: "Karton füllen, bis 15" },
+      { ask: "count", min: 11, max: 19, choices: 3, label: "ein Karton und einzelne Eier, bis 19" },
+      { ask: "count", tens: [1, 5], ones: [0, 0], choices: 4, label: "nur volle Kartons: 10, 20, 30" },
+      { ask: "count", tens: [2, 3], ones: [1, 9], swap: true, choices: 4, label: "bis 39, mit Zahlendrehern" },
+      { ask: "find", tens: [1, 4], ones: [1, 4], swap: true, choices: 3, label: "Zahl gegeben: 12 oder 21?" },
     ],
     count: [
       { show: "frame", max: 10, choices: 3, label: "bis 10 im Zehnerfeld" },
@@ -1598,11 +1700,11 @@
    * spare stars go into Momo's treasure chest (WARDROBE).
    */
   const CROPS = [
-    { id: "carrot", name: "Möhre", plural: "Möhren", one: "eine Möhre", icon: "🥕", cost: 3, grow: 240000, yield: 2, full: 10, joy: 3, unlock: 0 },
-    { id: "salad", name: "Salat", plural: "Salatköpfe", one: "einen Salat", icon: "🥬", cost: 4, grow: 360000, yield: 2, full: 14, joy: 4, unlock: 10 },
-    { id: "strawberry", name: "Erdbeere", plural: "Erdbeeren", one: "eine Erdbeere", icon: "🍓", cost: 6, grow: 480000, yield: 3, full: 5, joy: 10, unlock: 25 },
-    { id: "pumpkin", name: "Kürbis", plural: "Kürbisse", one: "einen Kürbis", icon: "🎃", cost: 8, grow: 720000, yield: 2, full: 25, joy: 8, unlock: 45 },
-    { id: "apple", name: "Apfel", plural: "Äpfel", one: "einen Apfel", icon: "🍎", cost: 10, grow: 900000, yield: 3, full: 10, joy: 12, unlock: 70 },
+    { id: "carrot", name: "Möhre", plural: "Möhren", one: "eine Möhre", dative: "einer Möhre", icon: "🥕", cost: 3, grow: 240000, yield: 2, full: 10, joy: 3, unlock: 0 },
+    { id: "salad", name: "Salat", plural: "Salatköpfe", one: "einen Salat", dative: "einem Salat", icon: "🥬", cost: 4, grow: 360000, yield: 2, full: 14, joy: 4, unlock: 10 },
+    { id: "strawberry", name: "Erdbeere", plural: "Erdbeeren", one: "eine Erdbeere", dative: "einer Erdbeere", icon: "🍓", cost: 6, grow: 480000, yield: 3, full: 5, joy: 10, unlock: 25 },
+    { id: "pumpkin", name: "Kürbis", plural: "Kürbisse", one: "einen Kürbis", dative: "einem Kürbis", icon: "🎃", cost: 8, grow: 720000, yield: 2, full: 25, joy: 8, unlock: 45 },
+    { id: "apple", name: "Apfel", plural: "Äpfel", one: "einen Apfel", dative: "einem Apfel", icon: "🍎", cost: 10, grow: 900000, yield: 3, full: 10, joy: 12, unlock: 70 },
   ];
   // Momo's treasure chest: things to wear (one per slot) and a ball to play with.
   const WARDROBE = [
@@ -4153,6 +4255,457 @@
     }
     throw new Error("Wo ist Momo: keine passende Aufgabe");
   }
+  /*
+   * More preschool games (views in vorschule.js): logic (pattern, oddone,
+   * shadow), knowledge (quiz, story) and first maths (digits, addup, tenbox).
+   * Words are only spoken (help) or accessible names, never to be read.
+   */
+  const pictured = (items) => ({
+    choices: items.map(([, word]) => word),
+    icons: Object.fromEntries(items.map(([icon, word]) => [word, icon])),
+  });
+  const PATTERN_COLOURS = [["🔴", "rot"], ["🔵", "blau"], ["🟡", "gelb"], ["🟢", "grün"]];
+  const PATTERN_THINGS = [
+    [["🍎", "Apfel"], ["🍌", "Banane"], ["🍇", "Traube"], ["🍐", "Birne"]],
+    [["🐶", "Hund"], ["🐱", "Katze"], ["🐸", "Frosch"], ["🐷", "Schwein"]],
+    [["🚗", "Auto"], ["🚲", "Fahrrad"], ["🚂", "Zug"], ["⛵", "Boot"]],
+    [["🌸", "Blume"], ["🦋", "Schmetterling"], ["🐞", "Käfer"], ["🍄", "Pilz"]],
+    [["⭐", "Stern"], ["🌙", "Mond"], ["❤️", "Herz"], ["☁️", "Wolke"]],
+  ];
+  // Was kommt dann? A unit (AB, AAB, ABC …) repeats; one place is open.
+  function generatePattern(config, random) {
+    const unit = pick(config.units, random);
+    const set = shuffle(config.colours ? PATTERN_COLOURS : pick(PATTERN_THINGS, random), random);
+    const kinds = new Set(unit).size;
+    // Red next to green is hard to tell apart for some children.
+    if (config.colours && kinds === 2 && set.slice(0, 2).every(([, word]) => word === "rot" || word === "grün"))
+      [set[1], set[2]] = [set[2], set[1]];
+    const token = (i) => set["ABC".indexOf(unit[i % unit.length])];
+    // At least two whole units are shown, so the rule can be seen.
+    const whole = unit.length * 2;
+    const length = whole + 1 + (config.gap ? 0 : between(0, Math.min(unit.length - 1, 9 - whole), random));
+    const row = Array.from({ length }, (_, i) => token(i));
+    const gap = config.gap ? between(1, length - 2, random) : length - 1;
+    const words = row.map(([, word]) => word);
+    const rule = `Immer wieder: ${words.slice(0, unit.length).join(", ")}.`;
+    return {
+      row: row.map(([icon]) => icon),
+      words,
+      gap,
+      key: `${words.join(" ")} ${gap}`,
+      answer: words[gap],
+      ...pictured(shuffle(set.slice(0, config.choices), random)),
+      speech: config.say
+        ? words.slice(0, gap).map((word, i) => ({ de: capitalize(word), highlight: `[data-tile="${i}"]` }))
+        : null,
+      cue: `Reihe: ${words.map((word, i) => (i === gap ? "?" : word)).join(", ")}`,
+      explain: { text: rule, speech: rule },
+    };
+  }
+
+  // Was passt nicht dazu? "say" completes "Alle anderen …".
+  const ODD_GROUPS = {
+    animals: {
+      say: "sind Tiere",
+      items: [["🐶", "Hund"], ["🐱", "Katze"], ["🐄", "Kuh"], ["🐷", "Schwein"], ["🐴", "Pferd"], ["🐰", "Hase"], ["🐘", "Elefant"], ["🦁", "Löwe"]],
+    },
+    fruit: {
+      say: "sind Obst",
+      items: [["🍎", "Apfel"], ["🍌", "Banane"], ["🍓", "Erdbeere"], ["🍇", "Traube"], ["🍐", "Birne"], ["🍊", "Orange"]],
+    },
+    vehicles: {
+      say: "sind zum Fahren",
+      items: [["🚗", "Auto"], ["🚌", "Bus"], ["🚲", "Fahrrad"], ["🚂", "Zug"], ["🚜", "Traktor"]],
+    },
+    clothes: {
+      say: "sind zum Anziehen",
+      items: [["👕", "T-Shirt"], ["👖", "Hose"], ["👗", "Kleid"], ["🧦", "Socke"], ["🧥", "Jacke"], ["🧤", "Handschuh"]],
+    },
+    music: {
+      say: "machen Musik",
+      items: [["🥁", "Trommel"], ["🎸", "Gitarre"], ["🎺", "Trompete"], ["🎹", "Klavier"], ["🎻", "Geige"]],
+    },
+    tools: {
+      say: "sind Werkzeuge",
+      items: [["🔨", "Hammer"], ["🔧", "Schraubenschlüssel"], ["🪚", "Säge"], ["🪛", "Schraubenzieher"]],
+    },
+    vegetables: {
+      say: "sind Gemüse",
+      items: [["🥕", "Karotte"], ["🥒", "Gurke"], ["🥦", "Brokkoli"], ["🧅", "Zwiebel"]],
+    },
+    birds: {
+      say: "sind Vögel",
+      items: [["🦆", "Ente"], ["🦉", "Eule"], ["🐧", "Pinguin"], ["🦜", "Papagei"], ["🐔", "Huhn"]],
+    },
+    water: {
+      say: "leben im Wasser",
+      items: [["🐟", "Fisch"], ["🐙", "Krake"], ["🐬", "Delfin"], ["🐋", "Wal"], ["🦈", "Hai"]],
+    },
+    insects: {
+      say: "sind ganz kleine Tiere",
+      items: [["🐝", "Biene"], ["🐞", "Marienkäfer"], ["🐜", "Ameise"], ["🕷️", "Spinne"]],
+    },
+    land: {
+      say: "leben an Land",
+      items: [["🐘", "Elefant"], ["🦁", "Löwe"], ["🐄", "Kuh"], ["🐷", "Schwein"], ["🐴", "Pferd"]],
+    },
+  };
+  // Groups close to each other: [the three, the odd one].
+  const ODD_NEAR = [
+    ["fruit", "vegetables"], ["vegetables", "fruit"], ["birds", "land"], ["water", "land"],
+    ["land", "water"], ["insects", "land"],
+  ];
+  /*
+   * One thing in common: three that share it and one that does not. Written by
+   * hand so that no second way of sorting leaves another odd one out
+   * (aeroplane, eagle, butterfly and dog would: three animals, one machine).
+   */
+  const ODD_FEATURES = [
+    { say: "können fliegen", items: [["✈️", "Flugzeug"], ["🚁", "Hubschrauber"], ["🦅", "Adler"]], odd: ["🐶", "Hund"] },
+    { say: "können fliegen", items: [["🦋", "Schmetterling"], ["🦉", "Eule"], ["🚁", "Hubschrauber"]], odd: ["🚌", "Bus"] },
+    { say: "können fliegen", items: [["🐝", "Biene"], ["🦋", "Schmetterling"], ["🦅", "Adler"]], odd: ["🐘", "Elefant"] },
+    { say: "haben Räder", items: [["🚗", "Auto"], ["🚲", "Fahrrad"], ["🛴", "Roller"]], odd: ["⛵", "Boot"] },
+    { say: "haben Räder", items: [["🚌", "Bus"], ["🚜", "Traktor"], ["🚂", "Zug"]], odd: ["🚀", "Rakete"] },
+    { say: "sind rot", items: [["🍎", "Apfel"], ["🚒", "Feuerwehrauto"], ["🌹", "Rose"]], odd: ["🍌", "Banane"] },
+    { say: "sind rot", items: [["🍒", "Kirsche"], ["🐞", "Marienkäfer"], ["❤️", "Herz"]], odd: ["🐸", "Frosch"] },
+    { say: "halten warm", items: [["🧤", "Handschuh"], ["🧣", "Schal"], ["🧥", "Jacke"]], odd: ["🕶️", "Sonnenbrille"] },
+    { say: "leuchten", items: [["☀️", "Sonne"], ["💡", "Lampe"], ["🕯️", "Kerze"]], odd: ["☁️", "Wolke"] },
+    { say: "leuchten", items: [["🌙", "Mond"], ["⭐", "Stern"], ["🔦", "Taschenlampe"]], odd: ["☂️", "Regenschirm"] },
+    { say: "sind kalt", items: [["🍦", "Eis"], ["⛄", "Schneemann"], ["❄️", "Schneeflocke"]], odd: ["🔥", "Feuer"] },
+    { say: "schwimmen im Wasser", items: [["🦆", "Ente"], ["🐟", "Fisch"], ["⛵", "Boot"]], odd: ["🚗", "Auto"] },
+    { say: "wachsen", items: [["🌳", "Baum"], ["🌷", "Tulpe"], ["🌵", "Kaktus"]], odd: ["🏠", "Haus"] },
+  ];
+  function generateOddone(config, previous, random) {
+    const kind = pick(config.kinds, random);
+    let items;
+    let odd;
+    let say;
+    if (kind === "feature") ({ items, odd, say } = pick(ODD_FEATURES.filter((x) => x.odd[1] !== previous?.answer), random));
+    else {
+      const [group, other] = kind === "near" ? pick(ODD_NEAR, random) : shuffle(config.groups, random);
+      ({ items, say } = ODD_GROUPS[group]);
+      odd = pick(ODD_GROUPS[other].items.filter(([, word]) => word !== previous?.answer), random);
+    }
+    const cards = shuffle([...shuffle(items, random).slice(0, config.choices - 1), odd], random);
+    const text = `${odd[1]} passt nicht dazu. Alle anderen ${say}.`;
+    return {
+      say,
+      answer: odd[1],
+      ...pictured(cards),
+      speech: null,
+      cue: `Bilder: ${cards.map(([, word]) => word).join(", ")}`,
+      explain: { text, speech: text },
+    };
+  }
+
+  // Schatten-Rätsel: things with a clear outline; "similar" groups look alike.
+  const SHADOW_THINGS = [
+    ["🐘", "Elefant"], ["🦒", "Giraffe"], ["🐢", "Schildkröte"], ["🦋", "Schmetterling"], ["🐍", "Schlange"],
+    ["🐙", "Krake"], ["✂️", "Schere"], ["🔑", "Schlüssel"], ["🚲", "Fahrrad"], ["🎸", "Gitarre"],
+    ["✈️", "Flugzeug"], ["🍌", "Banane"], ["🌵", "Kaktus"], ["☂️", "Regenschirm"], ["🪑", "Stuhl"],
+  ];
+  const SHADOW_SIMILAR = [
+    [["🐈", "Katze"], ["🐎", "Pferd"], ["🐄", "Kuh"], ["🐘", "Elefant"], ["🐖", "Schwein"]],
+    [["🦆", "Ente"], ["🐓", "Hahn"], ["🦉", "Eule"], ["🦜", "Papagei"], ["🐧", "Pinguin"]],
+    [["🚗", "Auto"], ["🚲", "Fahrrad"], ["🚜", "Traktor"], ["🚂", "Zug"], ["🛴", "Roller"]],
+    [["🍎", "Apfel"], ["🍌", "Banane"], ["🍐", "Birne"], ["🍇", "Traube"], ["🍒", "Kirsche"]],
+  ];
+  function generateShadow(config, previous, random) {
+    const ask = pick(config.asks, random);
+    const pool = config.similar ? pick(SHADOW_SIMILAR, random) : SHADOW_THINGS;
+    const [target, ...others] = shuffle(pool.filter(([, word]) => word !== previous?.answer), random);
+    const cards = shuffle([target, ...others.slice(0, config.choices - 1)], random);
+    return {
+      ask,
+      icon: target[0],
+      answer: target[1],
+      ...pictured(cards),
+      speech: null,
+      cue: `Gesucht: ${target[1]}`,
+      explain: { text: `${target[1]}: Der Schatten passt genau.`, speech: `${target[1]}! Der Schatten passt genau.` },
+    };
+  }
+
+  /*
+   * Was weißt du? Questions with one clearly right picture; the wrong ones are
+   * chosen by hand, because a second picture must never be right as well.
+   */
+  const QUIZ = {
+    animals: [
+      { ask: "Welches Tier macht muh?", yes: ["🐄", "Kuh"], no: [["🐑", "Schaf"], ["🐷", "Schwein"], ["🐴", "Pferd"]], fact: "Die Kuh macht muh." },
+      { ask: "Welches Tier bellt?", yes: ["🐶", "Hund"], no: [["🐱", "Katze"], ["🐰", "Hase"], ["🐟", "Fisch"]], fact: "Der Hund bellt." },
+      { ask: "Welches Tier macht Honig?", yes: ["🐝", "Biene"], no: [["🦋", "Schmetterling"], ["🐞", "Marienkäfer"], ["🐜", "Ameise"]], fact: "Bienen machen Honig." },
+      { ask: "Welches Tier hat einen Rüssel?", yes: ["🐘", "Elefant"], no: [["🦒", "Giraffe"], ["🦁", "Löwe"], ["🐴", "Pferd"]], fact: "Der Elefant greift mit dem Rüssel." },
+      { ask: "Welches Tier legt Eier?", yes: ["🐔", "Huhn"], no: [["🐱", "Katze"], ["🐶", "Hund"], ["🐰", "Hase"]], fact: "Hühner legen Eier." },
+      { ask: "Welches Tier hat einen ganz langen Hals?", yes: ["🦒", "Giraffe"], no: [["🐘", "Elefant"], ["🐷", "Schwein"], ["🐭", "Maus"]], fact: "Die Giraffe hat den längsten Hals." },
+      { ask: "Welches Tier trägt sein Haus auf dem Rücken?", yes: ["🐌", "Schnecke"], no: [["🐝", "Biene"], ["🐭", "Maus"], ["🐸", "Frosch"]], fact: "Die Schnecke hat ihr Haus immer dabei." },
+      { ask: "Welches Tier lebt im Wasser?", yes: ["🐟", "Fisch"], no: [["🐱", "Katze"], ["🐴", "Pferd"], ["🐔", "Huhn"]], fact: "Der Fisch lebt im Wasser." },
+      { ask: "Von welchem Tier kommt die Wolle?", yes: ["🐑", "Schaf"], no: [["🐷", "Schwein"], ["🐸", "Frosch"], ["🐔", "Huhn"]], fact: "Schafe geben uns Wolle." },
+      { ask: "Welches Tier ist in der Nacht wach?", yes: ["🦉", "Eule"], no: [["🐔", "Huhn"], ["🦋", "Schmetterling"], ["🐝", "Biene"]], fact: "Die Eule jagt in der Nacht." },
+      { ask: "Welches Tier hüpft und quakt?", yes: ["🐸", "Frosch"], no: [["🐌", "Schnecke"], ["🐟", "Fisch"], ["🐷", "Schwein"]], fact: "Der Frosch hüpft und quakt." },
+    ],
+    home: [
+      { ask: "Womit putzt du die Zähne?", yes: ["🪥", "Zahnbürste"], no: [["✂️", "Schere"], ["🥄", "Löffel"], ["🔨", "Hammer"]], fact: "Zähne putzen wir morgens und abends." },
+      { ask: "Womit schneidest du Papier?", yes: ["✂️", "Schere"], no: [["🥄", "Löffel"], ["✏️", "Stift"], ["🧼", "Seife"]], fact: "Die Schere schneidet Papier." },
+      { ask: "Was ziehst du an die Füße?", yes: ["🧦", "Socke"], no: [["🧤", "Handschuh"], ["🧣", "Schal"], ["👕", "T-Shirt"]], fact: "Socken halten die Füße warm." },
+      { ask: "Womit isst du Suppe?", yes: ["🥄", "Löffel"], no: [["✂️", "Schere"], ["✏️", "Stift"], ["🪥", "Zahnbürste"]], fact: "Suppe isst man mit dem Löffel." },
+      { ask: "Was hält dich im Regen trocken?", yes: ["☂️", "Regenschirm"], no: [["🕶️", "Sonnenbrille"], ["🍦", "Eis"], ["⚽", "Ball"]], fact: "Unter dem Regenschirm bleibst du trocken." },
+      { ask: "Was zeigt uns, wie spät es ist?", yes: ["⏰", "Wecker"], no: [["🪑", "Stuhl"], ["🧸", "Teddy"], ["🔑", "Schlüssel"]], fact: "Eine Uhr zeigt, wie spät es ist." },
+      { ask: "Womit schließt du die Tür auf?", yes: ["🔑", "Schlüssel"], no: [["🥄", "Löffel"], ["✏️", "Stift"], ["🧦", "Socke"]], fact: "Der Schlüssel öffnet die Tür." },
+      { ask: "Worin schläfst du?", yes: ["🛏️", "Bett"], no: [["🪑", "Stuhl"], ["🛁", "Badewanne"], ["🚲", "Fahrrad"]], fact: "Im Bett schläft man gut." },
+      { ask: "Was macht deine Hände sauber?", yes: ["🧼", "Seife"], no: [["🧀", "Käse"], ["✏️", "Stift"], ["🔑", "Schlüssel"]], fact: "Mit Seife werden die Hände sauber." },
+      { ask: "Was macht es im Dunkeln hell?", yes: ["💡", "Lampe"], no: [["🪑", "Stuhl"], ["🧦", "Socke"], ["🥄", "Löffel"]], fact: "Die Lampe macht Licht." },
+    ],
+    nature: [
+      { ask: "Was scheint am Tag und macht uns warm?", yes: ["☀️", "Sonne"], no: [["🌙", "Mond"], ["❄️", "Schneeflocke"], ["☁️", "Wolke"]], fact: "Die Sonne macht es hell und warm." },
+      { ask: "Was fällt im Winter vom Himmel?", yes: ["❄️", "Schneeflocke"], no: [["🍎", "Apfel"], ["🌸", "Blüte"], ["☀️", "Sonne"]], fact: "Im Winter kann es schneien." },
+      { ask: "Woran wachsen Äpfel?", yes: ["🌳", "Baum"], no: [["🌵", "Kaktus"], ["🌷", "Tulpe"], ["🥕", "Karotte"]], fact: "Äpfel wachsen am Baum." },
+      { ask: "Was braucht eine Blume zum Wachsen?", yes: ["💧", "Wasser"], no: [["🍫", "Schokolade"], ["🧦", "Socke"], ["🔑", "Schlüssel"]], fact: "Blumen brauchen Wasser und Licht." },
+      { ask: "Es regnet und die Sonne scheint. Was siehst du am Himmel?", yes: ["🌈", "Regenbogen"], no: [["🌙", "Mond"], ["⛄", "Schneemann"], ["⭐", "Stern"]], fact: "Regen und Sonne machen einen Regenbogen." },
+      { ask: "Wer schmilzt in der Sonne?", yes: ["⛄", "Schneemann"], no: [["🌳", "Baum"], ["🏠", "Haus"], ["🚗", "Auto"]], fact: "In der Sonne wird Schnee zu Wasser." },
+      { ask: "Was wächst unter der Erde?", yes: ["🥕", "Karotte"], no: [["🍎", "Apfel"], ["🍌", "Banane"], ["🍒", "Kirsche"]], fact: "Karotten wachsen unter der Erde." },
+      { ask: "Was leuchtet in der Nacht am Himmel?", yes: ["🌙", "Mond"], no: [["🌈", "Regenbogen"], ["☀️", "Sonne"], ["☁️", "Wolke"]], fact: "In der Nacht leuchten Mond und Sterne." },
+      { ask: "Was ist ganz heiß?", yes: ["🔥", "Feuer"], no: [["❄️", "Schneeflocke"], ["🍦", "Eis"], ["⛄", "Schneemann"]], fact: "Feuer ist heiß. Nicht anfassen!" },
+      { ask: "Welches Obst ist gelb und krumm?", yes: ["🍌", "Banane"], no: [["🍎", "Apfel"], ["🍇", "Traube"], ["🍓", "Erdbeere"]], fact: "Die Banane ist gelb und krumm." },
+    ],
+    body: [
+      { ask: "Womit hörst du?", yes: ["👂", "Ohr"], no: [["👃", "Nase"], ["👀", "Augen"], ["✋", "Hand"]], fact: "Mit den Ohren hören wir." },
+      { ask: "Womit riechst du?", yes: ["👃", "Nase"], no: [["👂", "Ohr"], ["👀", "Augen"], ["✋", "Hand"]], fact: "Mit der Nase riechen wir." },
+      { ask: "Womit siehst du?", yes: ["👀", "Augen"], no: [["👂", "Ohr"], ["👃", "Nase"], ["🦶", "Fuß"]], fact: "Mit den Augen sehen wir." },
+      { ask: "Womit schmeckst du?", yes: ["👅", "Zunge"], no: [["👂", "Ohr"], ["👀", "Augen"], ["🦶", "Fuß"]], fact: "Mit der Zunge schmecken wir." },
+      { ask: "Womit winkst du?", yes: ["✋", "Hand"], no: [["👂", "Ohr"], ["👃", "Nase"], ["👅", "Zunge"]], fact: "Mit der Hand winken wir." },
+      { ask: "Worauf stehst du?", yes: ["🦶", "Fuß"], no: [["👂", "Ohr"], ["👃", "Nase"], ["👀", "Augen"]], fact: "Wir stehen auf den Füßen." },
+      { ask: "Was davon ist gesund?", yes: ["🍎", "Apfel"], no: [["🍭", "Lutscher"], ["🍫", "Schokolade"], ["🍩", "Donut"]], fact: "Obst ist gesund." },
+      { ask: "Was kommt auf eine kleine Wunde?", yes: ["🩹", "Pflaster"], no: [["🧦", "Socke"], ["✏️", "Stift"], ["🍪", "Keks"]], fact: "Ein Pflaster schützt die Wunde." },
+      { ask: "Welches Gesicht ist traurig?", yes: ["😢", "traurig"], no: [["😀", "fröhlich"], ["😡", "wütend"], ["😴", "müde"]], fact: "Wer traurig ist, dem tut Trösten gut." },
+      { ask: "Welches Gesicht ist wütend?", yes: ["😡", "wütend"], no: [["😀", "fröhlich"], ["😢", "traurig"], ["😴", "müde"]], fact: "Jeder ist einmal wütend." },
+      { ask: "Welches Gesicht ist müde?", yes: ["😴", "müde"], no: [["😀", "fröhlich"], ["😡", "wütend"], ["😢", "traurig"]], fact: "Wer müde ist, braucht Schlaf." },
+    ],
+    people: [
+      { ask: "Wer löscht das Feuer?", yes: ["🧑‍🚒", "Feuerwehr"], no: [["🧑‍🍳", "Koch"], ["🧑‍🌾", "Bauer"], ["🧑‍🚀", "Astronaut"]], fact: "Die Feuerwehr löscht das Feuer." },
+      { ask: "Wer kocht im Restaurant das Essen?", yes: ["🧑‍🍳", "Koch"], no: [["🧑‍🚒", "Feuerwehr"], ["🧑‍🌾", "Bauer"], ["🧑‍🚀", "Astronaut"]], fact: "Köche kochen das Essen." },
+      { ask: "Wer fliegt ins Weltall?", yes: ["🧑‍🚀", "Astronaut"], no: [["🧑‍🍳", "Koch"], ["🧑‍🌾", "Bauer"], ["🧑‍🚒", "Feuerwehr"]], fact: "Ins Weltall fliegt man mit einer Rakete." },
+      { ask: "Bei welcher Farbe darfst du über die Straße gehen?", yes: ["🟢", "grün"], no: [["🔴", "rot"], ["🔵", "blau"], ["🟣", "lila"]], fact: "Bei Grün darfst du gehen. Schau trotzdem nach links und rechts." },
+      { ask: "Bei welcher Farbe bleibst du an der Ampel stehen?", yes: ["🔴", "rot"], no: [["🟢", "grün"], ["🔵", "blau"], ["🟣", "lila"]], fact: "Bei Rot bleibst du stehen." },
+      { ask: "Was fährt auf Schienen?", yes: ["🚂", "Zug"], no: [["🚗", "Auto"], ["🚲", "Fahrrad"], ["⛵", "Boot"]], fact: "Der Zug fährt auf Schienen." },
+      { ask: "Was fliegt am Himmel?", yes: ["✈️", "Flugzeug"], no: [["🚌", "Bus"], ["🚲", "Fahrrad"], ["⛵", "Boot"]], fact: "Das Flugzeug fliegt hoch am Himmel." },
+      { ask: "Was schwimmt auf dem Wasser?", yes: ["⛵", "Boot"], no: [["🚗", "Auto"], ["🚂", "Zug"], ["🚜", "Traktor"]], fact: "Das Boot schwimmt auf dem Wasser." },
+      { ask: "Welches Auto hilft, wenn jemand verletzt ist?", yes: ["🚑", "Krankenwagen"], no: [["🚜", "Traktor"], ["🚌", "Bus"], ["🚕", "Taxi"]], fact: "In der Not rufst du 112 an. Dann kommt der Krankenwagen.", say: "In der Not rufst du eins, eins, zwei an. Dann kommt der Krankenwagen." },
+      { ask: "Was fährt auf dem Feld?", yes: ["🚜", "Traktor"], no: [["🚑", "Krankenwagen"], ["🚕", "Taxi"], ["⛵", "Boot"]], fact: "Der Traktor hilft auf dem Feld." },
+    ],
+  };
+  function generateQuiz(config, previous, random) {
+    const item = pick(config.topics.flatMap((topic) => QUIZ[topic]).filter((x) => x.ask !== previous?.key), random);
+    const cards = shuffle([item.yes, ...shuffle(item.no, random).slice(0, config.choices - 1)], random);
+    return {
+      key: item.ask,
+      answer: item.yes[1],
+      ...pictured(cards),
+      speech: item.ask,
+      cue: item.ask,
+      // The fact is what the child learns: said after every task.
+      explain: { text: item.fact, speech: item.say || item.fact, always: true },
+    };
+  }
+
+  // Der Reihe nach: what happens first? "tell" is the little story at the end.
+  const STORIES = [
+    { steps: [["🥚", "Ei"], ["🐣", "Küken"], ["🐔", "Huhn"]], tell: "Aus dem Ei schlüpft ein Küken. Das wird ein Huhn." },
+    { steps: [["🥚", "Ei"], ["🐛", "Raupe"], ["🦋", "Schmetterling"]], tell: "Aus dem Ei schlüpft eine Raupe. Die wird ein Schmetterling." },
+    { steps: [["🐑", "Schaf"], ["🧶", "Wolle"], ["🧣", "Schal"]], tell: "Das Schaf gibt Wolle. Daraus wird ein Schal." },
+    { steps: [["🌳", "Baum"], ["🪵", "Holz"], ["🪑", "Stuhl"]], tell: "Der Baum gibt Holz. Daraus wird ein Stuhl." },
+    { steps: [["🐄", "Kuh"], ["🥛", "Milch"], ["🧀", "Käse"]], tell: "Die Kuh gibt Milch. Daraus wird Käse." },
+    { steps: [["🧱", "Steine"], ["🏗️", "Baustelle"], ["🏠", "Haus"]], tell: "Auf der Baustelle wird aus Steinen ein Haus." },
+    { steps: [["👶", "Baby"], ["🧒", "Kind"], ["🧓", "Oma oder Opa"]], tell: "Aus dem Baby wird ein Kind. Viel später wird man alt." },
+    { steps: [["🥣", "Teig"], ["🎂", "Torte"], ["🍰", "Stück Torte"]], tell: "Aus Teig wird eine Torte. Dann gibt es ein Stück." },
+    { steps: [["🥚", "Ei"], ["🐣", "Schlüpfen"], ["🐥", "Küken"], ["🐔", "Huhn"]], tell: "Das Küken schlüpft aus dem Ei, wächst und wird ein Huhn." },
+    { steps: [["👶", "Baby"], ["🧒", "Kind"], ["🧑", "Erwachsene"], ["🧓", "Oma oder Opa"]], tell: "Erst ist man ein Baby, dann ein Kind, dann erwachsen, dann alt." },
+    { steps: [["🌱", "Pflänzchen"], ["🌳", "Baum"], ["🌸", "Blüte"], ["🍎", "Apfel"]], tell: "Das Pflänzchen wird ein Baum. Er blüht, dann wachsen Äpfel." },
+    { steps: [["🌾", "Getreide"], ["🥣", "Teig"], ["🍞", "Brot"], ["🥪", "Butterbrot"]], tell: "Aus Getreide wird Teig, dann Brot, dann ein Butterbrot." },
+    { steps: [["🐄", "Kuh"], ["🥛", "Milch"], ["🧀", "Käse"], ["🥪", "Käsebrot"]], tell: "Die Kuh gibt Milch. Daraus wird Käse. Der kommt aufs Brot." },
+    { steps: [["🥣", "Teig"], ["🎂", "Torte"], ["🍰", "Stück Torte"], ["🍽️", "leerer Teller"]], tell: "Aus Teig wird eine Torte. Am Ende ist der Teller leer." },
+  ];
+  // From small to big, with clear steps between them.
+  const ANIMAL_SIZES = [["🐜", "Ameise"], ["🐭", "Maus"], ["🐱", "Katze"], ["🐴", "Pferd"], ["🐘", "Elefant"], ["🐋", "Wal"]];
+  const SIZE_THINGS = [["🎈", "Luftballon"], ["🌳", "Baum"], ["⭐", "Stern"], ["🐟", "Fisch"], ["🍎", "Apfel"], ["🧸", "Teddy"], ["⛄", "Schneemann"], ["🏠", "Haus"]];
+  const SIZE_NAMES = { 3: ["klein", "mittel", "groß"], 4: ["ganz klein", "klein", "groß", "ganz groß"] };
+  function generateStory(config, previous, random) {
+    let steps;
+    let thing = null;
+    let tell;
+    if (config.kind === "size") {
+      thing = pick(SIZE_THINGS.filter(([, word]) => word !== previous?.thing), random);
+      steps = SIZE_NAMES[config.count].map((word) => [thing[0], word]);
+      tell = "Vom Kleinsten bis zum Größten!";
+    } else if (config.kind === "animals") {
+      steps = shuffle([...ANIMAL_SIZES.keys()], random).slice(0, config.count).sort((a, b) => a - b).map((i) => ANIMAL_SIZES[i]);
+      tell = `Am kleinsten: ${steps[0][1]}. Am größten: ${steps.at(-1)[1]}.`;
+    } else ({ steps, tell } = pick(STORIES.filter((x) => x.steps.length === config.count && x.tell !== previous?.tell), random));
+    const order = steps.map(([, word]) => word);
+    let cards = shuffle(order, random);
+    if (cards.join() === order.join()) cards = [...cards.slice(1), cards[0]];
+    return {
+      kind: config.kind,
+      thing: thing?.[1] ?? null,
+      tell,
+      order,
+      cards,
+      icons: Object.fromEntries(steps.map(([icon, word]) => [word, icon])),
+      answer: order.join(", "),
+      key: `${thing?.[1] ?? ""} ${order.join()}`,
+      speech: null,
+      cue: `Reihenfolge: ${order.join(", ")}`,
+      explain: { text: tell, speech: tell, always: config.kind === "story" },
+    };
+  }
+
+  // Digits that look alike; offered as wrong cards first.
+  const DIGIT_TWINS = { 1: [7, 10], 2: [5, 7], 3: [8, 5], 4: [1, 9], 5: [2, 3], 6: [9, 8], 7: [1, 2], 8: [3, 6], 9: [6, 8], 10: [1, 9] };
+  // Zahlen bis 10: hear a digit, match it with a quantity, rows of numbers.
+  function generateDigits(config, random) {
+    if (config.ask === "hear" || config.ask === "quantity") {
+      const n = between(1, config.max, random);
+      const others = shuffle(Array.from({ length: config.max }, (_, i) => i + 1), random);
+      const twins = config.twins ? DIGIT_TWINS[n].filter((x) => x <= config.max) : [];
+      const wrong = [...new Set([...twins, ...others])].filter((x) => x !== n).slice(0, config.choices - 1);
+      const name = capitalize(numberWord(n));
+      const hear = config.ask === "hear";
+      return {
+        ask: config.ask,
+        number: n,
+        icon: hear ? null : pick(COUNT_THINGS, random)[0],
+        dots: Boolean(config.dots),
+        answer: String(n),
+        choices: shuffle([n, ...wrong], random).map(String),
+        speech: hear ? `Wo ist die ${name}?` : null,
+        cue: hear ? `Wo ist die ${name}?` : `Die Zahl ist ${n}. Wo sind genauso viele?`,
+        explain: { text: `Das ist die ${n}.`, speech: `Das ist die ${name}.` },
+      };
+    }
+    // A row with one gap: the next number, one in between, or counting down.
+    const down = config.ask === "back";
+    const next = config.ask === "next";
+    const length = next ? 4 : 5;
+    const start = between(1, config.max - length + 1, random);
+    const row = Array.from({ length }, (_, i) => (down ? start + length - 1 - i : start + i));
+    const gap = next ? length - 1 : between(1, length - 1, random);
+    const value = row[gap];
+    return {
+      ask: config.ask,
+      number: value,
+      row: row.map((x, i) => (i === gap ? null : x)),
+      gap,
+      key: `${row.join()} ${gap}`,
+      answer: String(value),
+      choices: nearCounts(value, config.choices, config.max, random),
+      speech: null,
+      cue: `Reihe: ${row.map((x, i) => (i === gap ? "?" : x)).join(", ")}`,
+      explain: { text: `${row.join(", ")}.`, speech: `${capitalize(row.map(numberWord).join(", "))}.` },
+    };
+  }
+
+  /*
+   * Dazu und weg: the first sums as little stories. Each thing has its one
+   * form, its plural and the way it leaves the picture.
+   */
+  const SUM_THINGS = [
+    ["🍎", "ein Apfel", "Äpfel", "kommt weg", "kommen weg"],
+    ["🍓", "eine Erdbeere", "Erdbeeren", "kommt weg", "kommen weg"],
+    ["🍪", "ein Keks", "Kekse", "kommt weg", "kommen weg"],
+    ["🐟", "ein Fisch", "Fische", "schwimmt weg", "schwimmen weg"],
+    ["🎈", "ein Luftballon", "Luftballons", "fliegt weg", "fliegen weg"],
+    ["🦋", "ein Schmetterling", "Schmetterlinge", "fliegt weg", "fliegen weg"],
+    ["🐞", "ein Marienkäfer", "Marienkäfer", "fliegt weg", "fliegen weg"],
+    ["🐣", "ein Küken", "Küken", "läuft weg", "laufen weg"],
+  ];
+  function generateAddup(config, previous, random) {
+    const plus = pick(config.ops, random) === "+";
+    const total = between(config.min || 2, config.max, random);
+    const part = between(1, total - 1, random);
+    const [a, b, result] = plus ? [part, total - part, total] : [total, part, total - part];
+    const [icon, one, many, goes, go] = pick(SUM_THINGS.filter(([x]) => x !== previous?.icon), random);
+    const some = (n) => (n === 1 ? one : `${numberWord(n)} ${many}`);
+    const change = plus ? (b === 1 ? "kommt dazu" : "kommen dazu") : b === 1 ? goes : go;
+    const pictures = config.pictures !== false;
+    const sum = `${numberWord(a)} ${plus ? "plus" : "minus"} ${numberWord(b)}`;
+    const first = `Da ${a === 1 ? "ist" : "sind"} ${some(a)}.`;
+    const then = `${capitalize(some(b))} ${change}.`;
+    return {
+      op: plus ? "+" : "-",
+      a,
+      b,
+      number: result,
+      icon,
+      withPictures: pictures,
+      equation: Boolean(config.equation),
+      dots: Boolean(config.dots),
+      key: `${a}${plus ? "+" : "-"}${b}`,
+      answer: String(result),
+      choices: nearCounts(result, config.choices, 10, random),
+      speech: pictures
+        ? [
+            { de: first, highlight: ".sum-a" },
+            { de: then, highlight: ".sum-b" },
+            "Wie viele sind es jetzt?",
+          ]
+        : `Wie viel ist ${sum}?`,
+      cue: pictures ? `${first} ${then} Wie viele sind es jetzt?` : `Wie viel ist ${sum}?`,
+      explain: {
+        text: `${a} ${plus ? "+" : "−"} ${b} = ${result}`,
+        speech: `${capitalize(sum)} ist ${numberWord(result)}.`,
+      },
+    };
+  }
+
+  /*
+   * Der Zehner-Karton: how our numbers are built. Ten eggs fill a carton (one
+   * ten), the rest stays single; the front digit counts the cartons, the back
+   * one the single eggs. "pack": the child fills the carton egg by egg;
+   * "count": the cartons are full already; "find": the number is given.
+   */
+  function generateTenbox(config, random) {
+    let n;
+    if (config.tens) {
+      const tens = between(config.tens[0], config.tens[1], random);
+      let ones = between(config.ones[0], config.ones[1], random);
+      // 22 reads the same both ways: nothing to learn about the places.
+      while (config.swap && ones === tens) ones = between(config.ones[0], config.ones[1], random);
+      n = tens * 10 + ones;
+    } else n = between(config.min, config.max, random);
+    const tens = Math.floor(n / 10);
+    const ones = n % 10;
+    const swap = config.swap ? ones * 10 + tens : null;
+    let choices;
+    if (config.swap) {
+      const near = shuffle([n + 1, n - 1, n + 10, n - 10], random).filter((x) => x > 10 && x !== swap);
+      choices = shuffle([n, swap, ...near].slice(0, config.choices), random);
+    } else if (config.ones)
+      // Counting the cartons only (3 for 30) is the typical mistake here.
+      choices = shuffle([tens, ...nearCounts(tens, config.choices - 1, 6, random).map((x) => x * 10)], random);
+    else choices = nearCounts(n, config.choices, 20, random);
+    const front = tens === 1 ? "ein voller Karton" : `${numberWord(tens)} volle Kartons`;
+    const back = ones === 0 ? "kein einzelnes Ei" : ones === 1 ? "ein einzelnes Ei" : `${numberWord(ones)} einzelne Eier`;
+    const find = config.ask === "find";
+    return {
+      ask: config.ask,
+      number: n,
+      tens,
+      ones,
+      swap: swap === null ? null : String(swap),
+      dots: Boolean(config.dots),
+      answer: String(n),
+      choices: choices.map(String),
+      speech: find ? `Wo sind ${numberWord(n)} Eier?` : "Wie viele Eier sind es zusammen?",
+      cue: find ? `Wo sind ${n} Eier?` : "Wie viele Eier sind es zusammen? In jedem Karton sind zehn.",
+      // Said after the first task of a round and after mistakes.
+      explain: {
+        text: `${n}: ${front}, ${back}.`,
+        speech: `Vorne die ${capitalize(numberWord(tens))}: ${front}. Hinten die ${capitalize(numberWord(ones))}: ${back}. Das ist ${numberWord(n)}.`,
+        once: true,
+      },
+    };
+  }
+
   function generateEnding(config, previous, random) {
     const ask = config.ask === "both" ? pick(["ending", "word"], random) : config.ask;
     const items = ENDING_WORDS.filter(
@@ -5614,6 +6167,14 @@
     if (mode === "tapcount") return generateTapcount(config, previous, random);
     if (mode === "glance") return generateGlance(config, random);
     if (mode === "where") return generateWhere(config, random);
+    if (mode === "digits") return generateDigits(config, random);
+    if (mode === "addup") return generateAddup(config, previous, random);
+    if (mode === "tenbox") return generateTenbox(config, random);
+    if (mode === "pattern") return generatePattern(config, random);
+    if (mode === "oddone") return generateOddone(config, previous, random);
+    if (mode === "shadow") return generateShadow(config, previous, random);
+    if (mode === "quiz") return generateQuiz(config, previous, random);
+    if (mode === "story") return generateStory(config, previous, random);
     if (mode === "wordtype") return generateWordtype(config, previous, random);
     if (mode === "article") return generateArticle(config, previous, random);
     if (mode === "plural") return generatePlural(config, previous, random);
@@ -7588,6 +8149,12 @@
       "Farben und Zahlen auf Englisch: beim Anziehen oder Malen fragen „What colour is it?“ und beim Treppensteigen auf Englisch zählen.",
     entogether:
       "Spiele wie „Simon says“ machen Spaß: Ein Erwachsener sagt „Touch your nose!“, das Kind macht mit. Fehler beim Aussprechen sind ganz normal – nicht korrigieren, sondern schön nachsprechen.",
+    position:
+      "Orte im Alltag benennen: „Leg den Löffel neben den Teller“, „Wo ist der Teddy? Unter dem Bett!“ Verstecken spielen und dabei sagen, wo man war.",
+    logic:
+      "Muster und Ordnungen im Alltag: Perlen oder Bausteine abwechselnd legen (rot, blau, rot …), Socken und Besteck sortieren und fragen: „Was gehört nicht dazu – und warum?“ Die Begründung zählt mehr als die Antwort.",
+    knowledge:
+      "Viel gemeinsam anschauen und erzählen: im Wald, beim Kochen, im Sachbilderbuch. Nachfragen: „Was war zuerst? Was kommt dann?“ – beim Anziehen, beim Backen oder nach einer Geschichte.",
     charts: "Selbst ein Diagramm machen: Wer mag welches Obst? Für jedes Kind ein Kästchen ausmalen, dann fragen: Was mögen die meisten? Wie viele mehr?",
   };
   const SWAP_TIP =
@@ -8238,6 +8805,14 @@
     PRESCHOOL,
     gradeShort,
     RHYME_WORDS,
+    QUIZ,
+    STORIES,
+    ANIMAL_SIZES,
+    ODD_GROUPS,
+    ODD_NEAR,
+    ODD_FEATURES,
+    SHADOW_THINGS,
+    SHADOW_SIMILAR,
     ACTIVITIES,
     SUBJECTS,
     CATEGORIES,
