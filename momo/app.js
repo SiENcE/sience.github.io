@@ -361,6 +361,8 @@
     clearTimeout(advanceTimer);
     currentView = view;
     armed = null;
+    // Momo's garden takes the whole screen, with its own ✕ and star counter.
+    document.body.classList.toggle("in-garden", view === "garden");
     $$(".view").forEach((section) => {
       section.hidden = section.id !== `${view}-view`;
     });
@@ -1564,7 +1566,16 @@
   if ("speechSynthesis" in window)
     window.speechSynthesis.addEventListener("voiceschanged", updateVoices);
 
-  G.init({ getState: () => state, save });
+  G.init({
+    getState: () => state,
+    save,
+    // Reads a garden tip aloud, like all automatic reading; false if nobody hears it.
+    tell(text) {
+      if (!autoOn() || !speechOn() || !speechAvailable()) return false;
+      speak(text);
+      return true;
+    },
+  });
   // Read-only hook for the automated browser tests.
   window.WieseDebug = {
     get question() {

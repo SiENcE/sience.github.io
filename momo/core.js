@@ -7824,6 +7824,8 @@
       visit: 0,
       recipes: [],
       play: { found: 0, best: 0, balls: 0 },
+      // How often Momo has said each garden tip aloud (GARDEN_TIPS).
+      told: {},
     };
   }
   const isCount = (value) => Number.isSafeInteger(value) && value >= 0;
@@ -7888,6 +7890,9 @@
     if (raw.play && typeof raw.play === "object")
       for (const key of ["found", "best", "balls"])
         if (isCount(raw.play[key])) state.play[key] = Math.min(raw.play[key], 99999);
+    if (raw.told && typeof raw.told === "object")
+      for (const id of Object.keys(GARDEN_TIPS))
+        if (isCount(raw.told[id]) && raw.told[id] > 0) state.told[id] = Math.min(raw.told[id], TIP_TIMES);
     if (raw.wardrobe && typeof raw.wardrobe === "object") {
       const owned = WARDROBE.filter(
         (item) => Array.isArray(raw.wardrobe.owned) && raw.wardrobe.owned.includes(item.id),
@@ -8547,6 +8552,37 @@
     { id: "visitors5", at: 380, icon: "✨", name: "Seltene Besucher", note: "Glühwürmchen und Momos Freundin Lotte." },
     { id: "pie", at: 420, icon: "🥧", name: "Das letzte Rezept", note: "Kürbis und Apfel …" },
   ];
+  /*
+   * What Momo says aloud in the garden: only how things work, never what just
+   * happened. Each tip is said on TIP_TIMES visits at most (state.told counts
+   * them); by then the child knows. garden.js says when (status(text, tip)).
+   */
+  const TIP_TIMES = 2;
+  const GARDEN_TIPS = {
+    plant: "Tippe auf ein Beet. Dann pflanzen wir etwas!",
+    seeds: "Such dir Samen aus!",
+    water: "Das Beet hat Durst. Tippe drauf!",
+    wait: "Jetzt muss es wachsen. Spiel doch solange eine Runde!",
+    ripe: "Da ist etwas reif! Tippe drauf.",
+    harvest: "Geerntet! Das Futter liegt jetzt in der Küche.",
+    stars: "Wir brauchen mehr Sterne. Spiel eine Runde!",
+    hungry: "Ich hab Hunger! In der Küche ist Futter.",
+    kitchen: "Was bekomme ich? Tippe drauf!",
+    empty: "Noch kein Futter. Pflanze etwas an!",
+    drag: "Zieh das Futter bis zu mir!",
+    full: "Ich bin pappsatt! Heb das Futter für später auf.",
+    cook: "Tippe zwei oder drei Sachen in den Topf!",
+    stove: "Noch etwas dazu? Oder tippe auf Kochen!",
+    chest: "Was ziehe ich an? Tippe drauf!",
+    hide: "Wo bin ich? Tippe auf einen Baum!",
+    catch: "Schnell! Tippe die Möhren an!",
+    trick: "Spiel Ball mit mir! Dann lerne ich etwas Neues.",
+    next: "Sammle Sterne! Dann kommt bald eine neue Überraschung.",
+  };
+  const tipOpen = (state, id) => Boolean(GARDEN_TIPS[id]) && (state.told[id] || 0) < TIP_TIMES;
+  function markTold(state, id) {
+    if (tipOpen(state, id)) state.told[id] = (state.told[id] || 0) + 1;
+  }
   const discovered = (state, id) => DISCOVERIES.findIndex((x) => x.id === id) < state.discover.stage;
   // The next step and what is still missing for it (null when all are open).
   function discoverNext(state, now) {
@@ -8835,6 +8871,10 @@
     WARDROBE,
     DISCOVER_DAILY,
     DISCOVERIES,
+    GARDEN_TIPS,
+    TIP_TIMES,
+    tipOpen,
+    markTold,
     isDiscovered: discovered,
     discoverNext,
     discoverStep,

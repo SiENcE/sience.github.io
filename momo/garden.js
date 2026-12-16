@@ -4,6 +4,11 @@
  * things from the treasure chest. Step by step (core.DISCOVERIES, one a day)
  * come weather and seasons, visitors for the album, the kitchen, hide and
  * seek, picking carrots and tricks.
+ *
+ * Everything fits on one screen without scrolling. One picture (.garden-land)
+ * fills it: Momo has the scene, and the things of the place he is at (PLACES)
+ * stand in the same picture – beds and toys on the grass, food and clothes on
+ * the shelves of a cupboard. The dock leads to his places.
  */
 (function () {
   "use strict";
@@ -16,18 +21,46 @@
   let roam = null;
   let selectedBed = null;
   let momoX = 50;
-  let momoY = 78;
+  let momoY = 92;
   let destination = null;
   let roamWait = 1500;
   let chasingBall = false;
-  let ballX = 24;
-  let ballY = 84;
+  let ballX = 18;
+  let ballY = 94;
   let drag = null;
   let suppressClick = false;
   let stroke = 0;
-  let armedItem = null;
-  let armedTimer = null;
+  let boughtAt = 0;
+  let statusTimer = null;
   const transientTimers = new Set();
+  // Tips Momo has said aloud during this visit.
+  const toldNow = new Set();
+
+  // Momo's places: garden and meadow are outside, kitchen and room inside.
+  const PLACES = [
+    { id: "garden", icon: "🌱", name: "Garten", outside: true },
+    { id: "kitchen", icon: "🍳", name: "Küche", hello: "Was bekomme ich? Tippe drauf! 😋", tip: "kitchen" },
+    { id: "meadow", icon: "🌳", name: "Wiese", outside: true, hello: "Juhu! Was spielen wir?" },
+    { id: "room", icon: "🛏️", name: "Zimmer", hello: "Das ist mein Zimmer! Was ziehe ich an?", tip: "chest" },
+  ];
+  // Two places have more than one side: { place: [[side, icon, name, hello, tip]] }.
+  const SIDES = {
+    kitchen: [
+      ["eat", "🧺", "Essen", "Was bekomme ich? Tippe drauf! 😋", "kitchen"],
+      ["cook", "🍳", "Kochen", "Tippe zwei oder drei Sachen in den Topf!", "cook"],
+      ["book", "📖", "Rezepte", "Tippe auf ein Rezept!"],
+    ],
+    room: [
+      ["chest", "🎁", "Kiste", "Was ziehe ich an? Tippe drauf!", "chest"],
+      ["stickers", "📒", "Album", "Wer hat uns besucht?"],
+    ],
+  };
+  let place = "garden";
+  const side = { kitchen: "eat", room: "chest" };
+  const outside = () => PLACES.find((x) => x.id === place).outside;
+  // Where Momo may stand (percent of the scene), so that he and his wish stay in sight.
+  const ROAM = { left: 24, right: 70, top: 86, bottom: 95 };
+  const within = (value, low, high) => Math.min(high, Math.max(low, value));
 
   // Where worn things sit on Momo (viewBox 110 × 140).
   const WEAR_AT = {
@@ -76,32 +109,33 @@
   function currentPlots(state, now) {
     return state.plots.map((plot) => C.plotAt(plot, now));
   }
-  // One short sentence from Momo, most urgent first.
-  function petMessage(state, now = Date.now()) {
+  // One short sentence from Momo, most urgent first, and the tip that goes with it.
+  function petNeed(state, now = Date.now()) {
     const plots = currentPlots(state, now).slice(0, C.bedCount(state.totalStars));
     const pet = C.petAt(state.pet, now);
     const hasFood = Object.keys(state.food).length > 0;
     const wish = C.petWish(state, now);
     if (plots.some((plot) => plot.phase === "ripe"))
-      return "Im Garten ist etwas reif! Ernten wir es? 🧺";
+      return ["Im Garten ist etwas reif! Ernten wir es? 🧺", "ripe"];
     if (plots.some((plot) => plot.crop && plot.phase === "dry"))
-      return "Meine Pflanzen haben Durst! 💧";
+      return ["Meine Pflanzen haben Durst! 💧", "water"];
     const mood = C.petMood(pet);
     if (mood === "hungry")
       return hasFood
-        ? "Ich hab Hunger! Gibst du mir etwas? 😋"
+        ? ["Ich hab Hunger! Gibst du mir etwas? 😋", "hungry"]
         : state.stars >= C.CROPS[0].cost
-          ? "Ich hab Hunger! Pflanzt du mir eine Möhre? 🥕"
-          : "Ich hab Hunger! Sammle Sterne, dann können wir Möhren pflanzen. ⭐";
+          ? ["Ich hab Hunger! Pflanzt du mir eine Möhre? 🥕", "plant"]
+          : ["Ich hab Hunger! Sammle Sterne, dann können wir Möhren pflanzen. ⭐", "stars"];
     if (wish && state.food[wish.id])
-      return `Hast du ${wish.one} für mich? Das wünsche ich mir! ${wish.icon}`;
-    if (mood === "sad") return "Mir ist langweilig. Spielst du mit mir? 💛";
-    if (wish && pet.full < 90) return `Ich träume von ${wish.dative}. ${wish.icon}`;
-    if (mood === "happy") return "Juhu! Mir geht es richtig gut! 🐰";
+      return [`Hast du ${wish.one} für mich? Das wünsche ich mir! ${wish.icon}`];
+    if (mood === "sad") return ["Mir ist langweilig. Spielst du mit mir? 💛"];
+    if (wish && pet.full < 90) return [`Ich träume von ${wish.dative}. ${wish.icon}`];
+    if (mood === "happy") return ["Juhu! Mir geht es richtig gut! 🐰"];
     if (!plots.some((plot) => plot.crop) && state.stars >= C.CROPS[0].cost)
-      return "Wollen wir etwas pflanzen? 🌱";
-    return "Hallo! Schön, dass du da bist.";
+      return ["Wollen wir etwas pflanzen? 🌱", "plant"];
+    return ["Hallo! Schön, dass du da bist."];
   }
+  const petMessage = (state, now) => petNeed(state, now)[0];
   function needsMarkup(pet) {
     const bar = (label, icon, value, kind) =>
       `<div class="need need-${kind}"><span class="need-icon" aria-hidden="true">${icon}</span><span class="need-label">${label}</span><span class="need-bar" role="meter" aria-label="${label}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(value)}"><span style="width:${Math.round(value)}%"></span></span></div>`;
@@ -117,8 +151,38 @@
     }, delay);
     transientTimers.add(id);
   }
-  function status(message) {
+  // Momo has one speech bubble: what just happened, then again what he needs.
+  function status(message, tip) {
+    tell(tip);
     $("#garden-status-text").textContent = message;
+    $("#pet-says").hidden = true;
+    showNext(false);
+    clearTimeout(statusTimer);
+    statusTimer = setTimeout(quiet, Math.max(5000, 2500 + message.length * 70));
+  }
+  // Children who cannot read hear how things work (core.GARDEN_TIPS): the first
+  // times only, once per visit, and never in place of doing what was tapped.
+  function tell(tip) {
+    if (!active || !tip || toldNow.has(tip) || !C.tipOpen(api.getState(), tip)) return;
+    if (!api.tell(C.GARDEN_TIPS[tip])) return;
+    toldNow.add(tip);
+    api.save((latest) => C.markTold(latest, tip));
+  }
+  function quiet() {
+    clearTimeout(statusTimer);
+    // A running game keeps its instruction.
+    if (game) {
+      statusTimer = setTimeout(quiet, 2000);
+      return;
+    }
+    $("#garden-status-text").textContent = "";
+    $("#pet-says").hidden = false;
+  }
+  // The card behind ✨: what comes next and what is still missing for it.
+  function showNext(on) {
+    $("#garden-next").hidden = !on;
+    $("#pet-bubble").hidden = on;
+    $("#garden-gift").setAttribute("aria-expanded", String(on));
   }
   function effect(x, y, symbol) {
     if (!active || document.hidden) return;
@@ -134,58 +198,96 @@
     later(() => item.remove(), 1700);
   }
 
+  function sideTabs(id) {
+    return `<div class="side-tabs" data-sides="${id}" role="group" aria-label="${id === "kitchen" ? "In der Küche" : "Im Zimmer"}">${SIDES[id]
+      .map(
+        ([key, icon, name]) =>
+          `<button class="side-tab" data-side="${key}"><span aria-hidden="true">${icon}</span> ${name}${key === "stickers" ? ' <small id="album-count"></small>' : ""}</button>`,
+      )
+      .join("")}</div>`;
+  }
   function build() {
     $("#garden-root").innerHTML = `
-      <div class="garden-scene" id="garden-scene" role="group" aria-label="Momos Wiese">
-        <div class="garden-sky" aria-hidden="true"><span class="garden-sun"></span><span class="living-cloud cloud-a">☁</span><span class="living-cloud cloud-b">☁</span></div>
-        <div class="garden-ridge" aria-hidden="true"></div><div class="garden-meadow" aria-hidden="true"></div>
-        <div id="garden-decor"></div>
-        <div class="garden-weather" id="garden-weather" aria-hidden="true"></div>
-        <button id="garden-visitor" class="garden-visitor" hidden><span aria-hidden="true"></span></button>
-        <div class="garden-game" id="garden-game" hidden></div>
-        <p class="pet-bubble" id="pet-bubble"></p>
-        <button id="garden-ball" class="garden-ball" aria-label="Ball werfen, Momo spielt mit" hidden><span aria-hidden="true">⚽</span></button>
-        <button id="garden-momo" class="living-momo" aria-label="Momo streicheln"><span class="momo-shadow" aria-hidden="true"></span><span class="momo-wish" id="momo-wish" aria-hidden="true" hidden></span><span id="garden-momo-art"></span><span class="momo-snack" id="momo-snack" aria-hidden="true"></span></button>
-        <div id="garden-effects" aria-hidden="true"></div>
-      </div>
-      <div class="pet-panel">
-        <div class="needs" id="pet-needs"></div>
-        <div class="food-row"><h2>Futter für Momo</h2><p class="food-hint">Zieh das Futter zu Momo – oder tippe drauf.</p><div id="food-list" class="food-list"></div></div>
-      </div>
-      <p class="discover-note" id="discover-note"></p>
-      <section class="garden-panel fun-panel" id="fun-panel" hidden aria-labelledby="fun-title">
-        <h2 id="fun-title">Spielen mit Momo</h2>
-        <div class="fun-buttons" id="fun-buttons"></div>
-        <p class="panel-note" id="trick-note" hidden></p>
-      </section>
-      <div class="garden-status"><p id="garden-status-text" role="status" aria-live="polite">Tippe auf ein Beet, um etwas zu pflanzen.</p></div>
-      <h2 class="beds-title">Deine Beete</h2>
-      <div class="beds" id="beds"></div>
-      <div class="seed-picker" id="seed-picker" hidden>
-        <div class="seed-picker-head"><strong>Was möchtest du pflanzen?</strong><button class="icon-button" id="close-seeds" aria-label="Nicht pflanzen">×</button></div>
-        <div class="seed-list" id="seed-list"></div>
-      </div>
-      <h2 class="beds-title treasure-title">Momos Schatzkiste</h2>
-      <p class="treasure-note">Übrige Sterne? Hier gibt es Sachen für Momo. Tippe zweimal zum Kaufen.</p>
-      <div class="treasure-list" id="treasure-list"></div>
-      <section class="garden-panel kitchen" id="kitchen" hidden aria-labelledby="kitchen-title">
-        <h2 id="kitchen-title">Momos Küche <span aria-hidden="true">🍳</span></h2>
-        <p class="panel-note">Tippe zwei oder drei Sachen in den Topf und koche. Was wird daraus?</p>
-        <div class="kitchen-stove"><div class="pot" id="pot" role="group" aria-label="Topf"></div><div class="kitchen-actions"><button class="button primary" id="cook">Kochen</button><button class="button secondary" id="empty-pot">Ausleeren</button></div></div>
-        <div class="kitchen-foods" id="kitchen-foods"></div>
-        <h3>Kochbuch</h3>
-        <ul class="cookbook" id="cookbook"></ul>
-      </section>
-      <section class="garden-panel album" id="album" hidden aria-labelledby="album-title">
-        <h2 id="album-title">Momos Sammelalbum <small id="album-count"></small></h2>
-        <p class="panel-note">Tiere besuchen den Garten. Tippe sie an, dann kommen sie ins Album.</p>
-        <ul class="album-grid" id="album-grid"></ul>
-      </section>
-      <p class="next-unlock" id="next-unlock"></p>`;
+      <div class="garden" id="garden">
+        <div class="garden-top">
+          <button class="icon-button" id="leave-garden" data-view="home" aria-label="Zurück zur Startseite">✕</button>
+          <div class="needs" id="pet-needs"></div>
+          <button class="icon-button garden-gift" id="garden-gift" aria-label="Was kommt als Nächstes?" aria-controls="garden-next" aria-expanded="false">✨</button>
+          <span class="star-counter" title="Deine Sterne"><span aria-hidden="true">⭐</span> <span id="garden-stars">0</span><span class="sr-only"> Sterne</span></span>
+        </div>
+        <div class="garden-land" aria-hidden="true">
+          <div class="garden-sky"><span class="garden-sun"></span><span class="living-cloud cloud-a">☁</span><span class="living-cloud cloud-b">☁</span></div>
+          <div class="garden-ridge"></div><div class="garden-meadow"></div>
+          <div class="garden-weather" id="garden-weather"></div>
+        </div>
+        <div class="garden-scene" id="garden-scene" role="group" aria-label="Bei Momo">
+          <div class="place-things" id="place-things" aria-hidden="true"></div>
+          <div id="garden-decor"></div>
+          <button id="garden-visitor" class="garden-visitor" hidden><span aria-hidden="true"></span></button>
+          <div class="garden-game" id="garden-game" hidden></div>
+          <div class="pet-bubble" id="pet-bubble"><span id="pet-says"></span><span id="garden-status-text" role="status" aria-live="polite"></span></div>
+          <div class="pet-bubble garden-next" id="garden-next" hidden><p id="discover-note"></p><p id="next-unlock"></p></div>
+          <button id="garden-ball" class="garden-ball" aria-label="Ball werfen, Momo spielt mit" hidden><span aria-hidden="true">⚽</span></button>
+          <button id="garden-momo" class="living-momo" aria-label="Momo streicheln"><span class="momo-shadow" aria-hidden="true"></span><span class="momo-wish" id="momo-wish" aria-hidden="true" hidden></span><span id="garden-momo-art"></span><span class="momo-snack" id="momo-snack" aria-hidden="true"></span></button>
+          <div id="garden-effects" aria-hidden="true"></div>
+        </div>
+        <section class="place-panel" data-panel="garden" aria-label="Deine Beete">
+          <div class="tiles three beds" id="beds"></div>
+          <div class="seed-picker" id="seed-picker" hidden>
+            <div class="seed-picker-head"><strong>Was möchtest du pflanzen?</strong><button class="icon-button" id="close-seeds" aria-label="Nicht pflanzen">✕</button></div>
+            <div class="tiles three" id="seed-list"></div>
+          </div>
+        </section>
+        <section class="place-panel" data-panel="kitchen" aria-label="Momos Küche" hidden>
+          ${sideTabs("kitchen")}
+          <div class="tiles four" id="food-list" data-show="eat"></div>
+          <div class="kitchen" id="kitchen" data-show="cook" hidden>
+            <div class="kitchen-stove"><div class="pot" id="pot" role="group" aria-label="Topf"></div><button class="button primary" id="cook">Kochen</button><button class="icon-button" id="empty-pot" aria-label="Topf ausleeren">↺</button></div>
+            <div class="tiles five" id="kitchen-foods"></div>
+          </div>
+          <div class="tiles four" id="cookbook" data-show="book" hidden></div>
+        </section>
+        <section class="place-panel" data-panel="meadow" aria-label="Spielen mit Momo" hidden>
+          <div class="tiles three" id="fun-buttons"></div>
+        </section>
+        <section class="place-panel" data-panel="room" aria-label="Momos Zimmer" hidden>
+          ${sideTabs("room")}
+          <div class="tiles four" id="treasure-list" data-show="chest"></div>
+          <div class="tiles four" id="album" data-show="stickers" hidden></div>
+        </section>
+        <nav class="garden-dock" id="garden-dock" aria-label="Momos Orte">${PLACES.map(
+          (x) =>
+            `<button class="dock-button" data-place="${x.id}"><span aria-hidden="true">${x.icon}</span>${x.name}</button>`,
+        ).join("")}</nav>
+      </div>`;
     $("#beds").innerHTML = C.BEDS.map(
       (_, index) =>
         `<button class="bed" data-bed="${index}"><span class="bed-plant" aria-hidden="true"></span><span class="bed-label"></span><span class="bed-progress" aria-hidden="true"><span></span></span></button>`,
     ).join("");
+    $("#garden-dock").addEventListener("click", (event) => {
+      const button = event.target.closest("[data-place]");
+      if (button) go(button.dataset.place);
+    });
+    document.querySelectorAll("[data-sides]").forEach((tabs) =>
+      tabs.addEventListener("click", (event) => {
+        const button = event.target.closest("[data-side]");
+        if (button) turnTo(tabs.dataset.sides, button.dataset.side);
+      }),
+    );
+    $("#garden-gift").addEventListener("click", () => {
+      const open = $("#garden-next").hidden;
+      showNext(open);
+      if (open && C.discoverNext(api.getState(), Date.now())) tell("next");
+    });
+    $("#garden-next").addEventListener("click", () => showNext(false));
+    $("#album").addEventListener("click", (event) => {
+      const sticker = event.target.closest("[data-animal]");
+      if (sticker) tellAnimal(sticker.dataset.animal);
+    });
+    $("#cookbook").addEventListener("click", (event) => {
+      const recipe = event.target.closest("[data-recipe]");
+      if (recipe) tellRecipe(recipe.dataset.recipe);
+    });
     const momo = $("#garden-momo");
     momo.addEventListener("click", cuddle);
     momo.addEventListener("pointermove", strokeMomo);
@@ -229,6 +331,8 @@
     });
     $("#fun-buttons").addEventListener("click", (event) => {
       const fun = event.target.closest("[data-fun]");
+      if (fun?.dataset.fun === "ball") throwBall();
+      if (fun?.dataset.fun === "next") status(nextTrick(api.getState()), "trick");
       if (fun?.dataset.fun === "hide") startHide();
       if (fun?.dataset.fun === "catch") startCatch();
       const trick = event.target.closest("[data-trick]");
@@ -259,6 +363,99 @@
     });
   }
 
+  /* ---------- Places ---------- */
+  const dockButton = (id) => $(`.dock-button[data-place="${id}"]`);
+  // The meadow opens with the first thing to play there.
+  function isPlaceOpen(id, state) {
+    return (
+      id !== "meadow" ||
+      state.wardrobe.owned.includes("ball") ||
+      ["hide", "catch", "tricks"].some((x) => C.isDiscovered(state, x))
+    );
+  }
+  function isSideOpen(key, state) {
+    if (key === "cook" || key === "book") return C.isDiscovered(state, "kitchen");
+    return key !== "stickers" || C.isDiscovered(state, "album");
+  }
+  function go(id) {
+    if (id === place) return;
+    endGame();
+    resetPlace(id);
+    const { hello, tip } = PLACES.find((x) => x.id === id);
+    const larderEmpty = id === "kitchen" && !Object.keys(api.getState().food).length;
+    if (hello && !larderEmpty) status(hello, tip);
+    else quiet();
+    if (larderEmpty) tell("empty");
+    // Momo hops in from the side.
+    if (roam) {
+      momoX = ROAM.left;
+      destination = { x: 50, y: 92 };
+      roamWait = 0;
+      positionMomo();
+    }
+    render();
+  }
+  // Nothing half-done stays open at a place: seeds or a chased ball.
+  function resetPlace(id) {
+    place = id;
+    side.kitchen = "eat";
+    side.room = "chest";
+    selectedBed = null;
+    boughtAt = 0;
+    chasingBall = false;
+    showNext(false);
+  }
+  function turnTo(id, key) {
+    side[id] = key;
+    const [, , , hello, tip] = SIDES[id].find((x) => x[0] === key);
+    status(hello, tip);
+    render();
+  }
+  function renderPlace(state, now) {
+    $("#garden").dataset.place = place;
+    $("#garden-stars").textContent = state.stars;
+    const plots = currentPlots(state, now).slice(0, C.bedCount(state.totalStars));
+    // A dot shows where something waits for the child.
+    const waiting = {
+      garden: plots.some((plot) => plot.phase === "ripe" || (plot.crop && plot.phase === "dry")),
+      kitchen: C.petMood(C.petAt(state.pet, now)) === "hungry" && Object.keys(state.food).length > 0,
+    };
+    for (const { id, name } of PLACES) {
+      const button = dockButton(id);
+      const here = id === place;
+      const todo = Boolean(waiting[id]) && !here;
+      button.hidden = !isPlaceOpen(id, state);
+      button.classList.toggle("todo", todo);
+      button.setAttribute("aria-label", todo ? `${name}, hier gibt es etwas zu tun` : name);
+      if (here) button.setAttribute("aria-current", "true");
+      else button.removeAttribute("aria-current");
+    }
+    document.querySelectorAll("[data-panel]").forEach((panel) => {
+      panel.hidden = panel.dataset.panel !== place;
+    });
+    for (const [id, sides] of Object.entries(SIDES)) {
+      const open = sides.filter(([key]) => isSideOpen(key, state));
+      const tabs = $(`[data-sides="${id}"]`);
+      // With a single side there is nothing to choose.
+      tabs.hidden = open.length < 2;
+      for (const [key] of sides) {
+        const tab = tabs.querySelector(`[data-side="${key}"]`);
+        tab.hidden = !open.some((x) => x[0] === key);
+        tab.setAttribute("aria-pressed", String(side[id] === key));
+        $(`[data-panel="${id}"] [data-show="${key}"]`).hidden = side[id] !== key;
+      }
+    }
+    $("#beds").hidden = selectedBed !== null;
+    $("#seed-picker").hidden = selectedBed === null;
+    const things = { kitchen: ["🖼️", "🪴", "🫖"], room: ["🖼️", "🧸", "🪴"], meadow: ["🌲", "🌳", "🌳"] }[place] || [];
+    const box = $("#place-things");
+    const key = game?.kind === "hide" ? "" : things.join();
+    if (box.dataset.key !== key) {
+      box.dataset.key = key;
+      box.innerHTML = key ? things.map((icon, i) => `<span class="thing-${i + 1}">${icon}</span>`).join("") : "";
+    }
+  }
+
   function render() {
     if (!api) return;
     const state = api.getState();
@@ -274,8 +471,9 @@
     const wish = C.petWish(state, now);
     $("#momo-wish").hidden = !wish;
     $("#momo-wish").textContent = wish ? wish.icon : "";
-    $("#garden-ball").hidden = !state.wardrobe.owned.includes("ball");
-    $("#pet-bubble").textContent = petMessage(state, now);
+    renderPlace(state, now);
+    $("#garden-ball").hidden = place !== "meadow" || Boolean(game) || !state.wardrobe.owned.includes("ball");
+    $("#pet-says").textContent = petMessage(state, now);
     $("#pet-needs").innerHTML = needsMarkup(pet);
     renderFood(state);
     renderBeds(state, now);
@@ -294,6 +492,9 @@
     renderDiscover(state, now);
     if (selectedBed !== null) renderSeeds(state);
   }
+  // Free places up to the end of a shelf, so that its board runs through.
+  const shelfRest = (count, columns) =>
+    '<span class="tile shelf-rest" aria-hidden="true"></span>'.repeat((columns - (count % columns)) % columns);
   function renderFood(state) {
     const items = C.FOODS.filter((crop) => state.food[crop.id] > 0);
     // Rebuilding only on change keeps the buttons stable under a dragging finger.
@@ -306,9 +507,9 @@
       ? items
           .map(
             (crop) =>
-              `<button class="food-button" data-food="${crop.id}" aria-label="Momo ${crop.name} geben, ${state.food[crop.id]} übrig"><span aria-hidden="true">${crop.icon}</span><b>${state.food[crop.id]}</b></button>`,
+              `<button class="tile food-button" data-food="${crop.id}" aria-label="Momo ${crop.name} geben, ${state.food[crop.id]} übrig"><span class="tile-icon" aria-hidden="true">${crop.icon}</span><b>${state.food[crop.id]}</b></button>`,
           )
-          .join("")
+          .join("") + shelfRest(items.length, 4)
       : `<p class="food-empty">Noch kein Futter. Pflanze etwas an! 🌱</p>`;
     if (focused) $(`[data-food="${focused}"]`)?.focus({ preventScroll: true });
   }
@@ -340,7 +541,10 @@
         look = plot.phase;
       }
       button.dataset.state = look;
-      button.querySelector(".bed-plant").textContent = icon;
+      const plant = button.querySelector(".bed-plant");
+      plant.textContent = icon;
+      // A planted bed is full: the same plant stands on both sides too (CSS).
+      plant.dataset.row = !locked && crop ? icon : "";
       button.querySelector(".bed-label").textContent = label;
       button.querySelector(".bed-progress span").style.width =
         `${Math.round(C.plotProgress(plot, now) * 100)}%`;
@@ -352,17 +556,19 @@
             ? `Beet ${index + 1}: ${crop.name}, ${label}`
             : `Beet ${index + 1}: leer, pflanzen`,
       );
-      button.classList.toggle("selected", selectedBed === index);
     });
   }
+  // Things in the sky stay below Momo's speech bubble.
+  const belowBubble = (y) => `max(${y}%, 100px)`;
   function renderDecor(state) {
     const unlocked = C.DECOR.filter((item) => state.totalStars >= item.at);
     const container = $("#garden-decor");
+    container.hidden = place !== "garden";
     if (container.childElementCount === unlocked.length) return;
     container.innerHTML = unlocked
       .map(
         (item) =>
-          `<button class="garden-decor" data-decor="${item.at}" style="left:${item.x}%;top:${item.y}%" aria-label="${item.name}"><span aria-hidden="true">${item.icon}</span></button>`,
+          `<button class="garden-decor" data-decor="${item.at}" style="left:clamp(34px, ${item.x}%, 100% - 34px);top:${belowBubble(item.y)}" aria-label="${item.name}"><span aria-hidden="true">${item.icon}</span></button>`,
       )
       .join("");
   }
@@ -375,13 +581,13 @@
     $("#seed-list").innerHTML = crops
       .map(
         (crop) =>
-          `<button class="seed-button" data-seed="${crop.id}"${state.stars < crop.cost ? ' aria-disabled="true"' : ""}><span class="seed-icon" aria-hidden="true">${crop.icon}</span><span>${crop.name}</span><span class="seed-cost">${crop.cost} ⭐</span></button>`,
+          `<button class="tile seed-button" data-seed="${crop.id}"${state.stars < crop.cost ? ' aria-disabled="true"' : ""}><span class="tile-icon" aria-hidden="true">${crop.icon}</span><span>${crop.name}</span><span class="seed-cost">${crop.cost} ⭐</span></button>`,
       )
       .join("");
   }
   function renderTreasure(state) {
     const { owned, worn } = state.wardrobe;
-    const key = `${state.stars}|${owned.join()}|${worn.join()}|${armedItem}`;
+    const key = `${state.stars}|${owned.join()}|${worn.join()}`;
     const list = $("#treasure-list");
     if (list.dataset.key === key) return;
     const focused = document.activeElement?.dataset?.item;
@@ -389,20 +595,14 @@
     list.innerHTML = C.WARDROBE.map((item) => {
       const has = owned.includes(item.id);
       const on = worn.includes(item.id);
-      const note = !has
-        ? `${item.cost} ⭐`
-        : item.slot === "toy"
-          ? "im Garten"
-          : on
-            ? "trägt Momo"
-            : "anziehen";
+      const note = !has ? `${item.cost} ⭐` : item.slot === "toy" ? "Wiese" : on ? "✓ an" : "anziehen";
       const label = !has
-        ? `${item.name} für ${item.cost} Sterne kaufen${armedItem === item.id ? ", noch einmal tippen" : ""}`
+        ? `${item.name} für ${item.cost} Sterne kaufen`
         : item.slot === "toy"
-          ? `${item.name}: liegt im Garten`
+          ? `${item.name}: liegt auf der Wiese`
           : `${item.name}: ${on ? "ausziehen" : "anziehen"}`;
       const look = has ? (on ? " worn" : " owned") : state.stars < item.cost ? " too-expensive" : "";
-      return `<button class="treasure-item${look}${armedItem === item.id ? " armed" : ""}" data-item="${item.id}" aria-label="${label}"${item.slot !== "toy" && has ? ` aria-pressed="${on}"` : ""}><span class="treasure-icon" aria-hidden="true">${item.icon}</span><span>${item.name}</span><span class="seed-cost">${note}</span></button>`;
+      return `<button class="tile treasure-item${look}" data-item="${item.id}" aria-label="${label}"${item.slot !== "toy" && has ? ` aria-pressed="${on}"` : ""}><span class="tile-icon" aria-hidden="true">${item.icon}</span><span class="tile-name">${item.name}</span><span class="seed-cost">${note}</span></button>`;
     }).join("");
     if (focused) $(`[data-item="${focused}"]`)?.focus({ preventScroll: true });
   }
@@ -413,15 +613,13 @@
     const plot = C.plotAt(state.plots[index], now);
     if (!plot.crop) {
       selectedBed = index;
-      renderSeeds(state);
-      $("#seed-picker").hidden = false;
-      renderBeds(state, now);
+      render();
       $("#seed-list button")?.focus({ preventScroll: true });
-      $("#seed-picker").scrollIntoView({ block: "nearest", behavior: "smooth" });
       status(
         state.stars
           ? `Du hast ${state.stars} ⭐. Such dir Samen aus!`
           : "Du hast noch keine Sterne. Spiel eine Runde, dann kannst du pflanzen! ⭐",
+        state.stars ? "seeds" : "stars",
       );
       return;
     }
@@ -431,6 +629,7 @@
           plot.step === 0
             ? "Plitsch, platsch! Jetzt wächst ein kleiner Keim. 🌱"
             : "Noch einmal gegossen – bald ist es reif! 💧",
+          "wait",
         );
         bedEffect(index, "watering");
       });
@@ -443,12 +642,14 @@
         .then(() => {
           if (!crop) return;
           status(
-            `Geerntet: ${crop.yield} ${crop.yield === 1 ? crop.name : crop.plural}! Gib sie Momo. ${crop.icon}`,
+            `Geerntet: ${crop.yield} ${crop.plural}! ${crop.icon} Sie liegen jetzt in der Küche.`,
+            "harvest",
           );
           bedEffect(index);
+          fly($(`[data-bed="${index}"]`), crop.icon, dockButton("kitchen"));
         });
     } else {
-      status("Das wächst noch. Spiel doch solange eine Runde! ⭐");
+      status("Das wächst noch. Spiel doch solange eine Runde! ⭐", "wait");
     }
   }
   function bedEffect(index, kind = "pop") {
@@ -466,6 +667,7 @@
     if (state.stars < crop.cost) {
       status(
         `Für ${crop.name === "Apfel" ? "einen Apfelbaum" : crop.name} brauchst du ${crop.cost} ⭐. Spiel eine Runde, dann bekommst du Sterne!`,
+        "stars",
       );
       return;
     }
@@ -477,7 +679,7 @@
       .then(() => {
         if (result !== "planted") return;
         closeSeeds(false);
-        status(`${crop.name} ist eingepflanzt! Jetzt braucht das Beet Wasser. Tippe drauf. 💧`);
+        status(`${crop.name} ist eingepflanzt! Jetzt braucht das Beet Wasser. Tippe drauf. 💧`, "water");
         bedEffect(index);
         document.querySelector(`[data-bed="${index}"]`).focus({ preventScroll: true });
       });
@@ -485,7 +687,6 @@
   function closeSeeds(focus = true) {
     const index = selectedBed;
     selectedBed = null;
-    $("#seed-picker").hidden = true;
     render();
     if (focus && index !== null)
       document.querySelector(`[data-bed="${index}"]`)?.focus({ preventScroll: true });
@@ -533,15 +734,15 @@
     }, 400);
     if (event && overMomo(event.clientX, event.clientY)) feed(id, null);
     else {
-      status("Zieh das Futter bis zu Momo! 🐰");
+      status("Zieh das Futter bis zu Momo! 🐰", "drag");
       button.focus({ preventScroll: true });
     }
   }
-  // A tapped food flies to Momo first.
-  function fly(from, icon) {
-    if (!from || reducedMotion.matches || !from.isConnected) return Promise.resolve();
-    const start = from.getBoundingClientRect();
-    const end = $("#garden-momo").getBoundingClientRect();
+  // A tapped food flies to Momo first (harvest and visitors fly to their place).
+  function fly(from, icon, to = $("#garden-momo")) {
+    if (!from || reducedMotion.matches || from.isConnected === false) return Promise.resolve();
+    const start = from instanceof Element ? from.getBoundingClientRect() : from;
+    const end = to.getBoundingClientRect();
     const ghost = document.createElement("span");
     ghost.className = "food-ghost";
     ghost.setAttribute("aria-hidden", "true");
@@ -577,7 +778,7 @@
       })
       .then(async () => {
         if (result === "full") {
-          status("Momo ist pappsatt! Heb das Futter für später auf. 😊");
+          status("Momo ist pappsatt! Heb das Futter für später auf. 😊", "full");
           const momo = $("#garden-momo");
           momo.classList.remove("refuse");
           void momo.offsetWidth;
@@ -643,8 +844,8 @@
     status("Momo genießt das Streicheln. Er schließt die Augen. 💕");
   }
   function throwBall() {
-    ballX = 14 + Math.random() * 72;
-    ballY = 74 + Math.random() * 14;
+    ballX = ROAM.left + Math.random() * (ROAM.right - ROAM.left);
+    ballY = ROAM.top + Math.random() * (ROAM.bottom - ROAM.top);
     positionBall();
     status("Hol den Ball, Momo! ⚽");
     if (reducedMotion.matches || !roam) {
@@ -677,8 +878,10 @@
     const item = C.WARDROBE.find((x) => x.id === id);
     const state = api.getState();
     if (state.wardrobe.owned.includes(id)) {
+      // A double tap buys and puts on; it must not take the thing off again.
+      if (Date.now() - boughtAt < 800) return;
       if (item.slot === "toy") {
-        status("Der Ball liegt im Garten. Tippe ihn an, dann spielt Momo! ⚽");
+        status("Der Ball liegt auf der Wiese. Geh hin und spiel mit Momo! ⚽");
         return;
       }
       let result = null;
@@ -692,23 +895,10 @@
       return;
     }
     if (state.stars < item.cost) {
-      status(`Für ${item.name} brauchst du ${item.cost} ⭐. Du hast ${state.stars} ⭐.`);
+      status(`Für ${item.name} brauchst du ${item.cost} ⭐. Du hast ${state.stars} ⭐.`, "stars");
       return;
     }
-    // Buying needs a second tap, so no stars are spent by accident.
-    if (armedItem !== id) {
-      armedItem = id;
-      clearTimeout(armedTimer);
-      armedTimer = setTimeout(() => {
-        armedItem = null;
-        if (api) renderTreasure(api.getState());
-      }, 6000);
-      renderTreasure(state);
-      status(`${item.name} kostet ${item.cost} ⭐. Tippe noch einmal zum Kaufen!`);
-      return;
-    }
-    armedItem = null;
-    clearTimeout(armedTimer);
+    // One tap buys, like every tap in the garden: the price stands on the tile.
     let result = null;
     api
       .save((latest) => {
@@ -716,9 +906,10 @@
       })
       .then(() => {
         if (result !== "bought") return;
+        boughtAt = Date.now();
         status(
           item.slot === "toy"
-            ? "Ein Ball für Momo! Tippe ihn im Garten an. ⚽"
+            ? "Ein Ball für Momo! Er liegt auf der Wiese. ⚽"
             : `Gekauft! Momo trägt jetzt: ${item.name} ${item.icon}`,
         );
         effect(momoX, momoY - 30, "✨");
@@ -737,13 +928,14 @@
     if (scene.dataset.look === look) return;
     scene.dataset.look = look;
     scene.className = `garden-scene ${look}`.trim();
+    $("#garden").className = `garden ${look}`.trim();
     const sky = $("#garden-weather");
     const weather = on ? C.weatherAt(now) : "sun";
     const drop = weather === "rain" ? "💧" : weather === "snow" ? "❄" : "";
     sky.innerHTML =
       (drop ? Array.from({ length: 12 }, (_, i) => `<span class="weather-drop" style="left:${(i * 8.3 + 3) % 100}%;top:${(i * 29) % 70}%;animation-delay:${(i * 0.37) % 2}s">${drop}</span>`).join("") : "") +
       (on && C.daytimeAt(now) === "night" ? '<span class="garden-moon">🌙</span>' : "") +
-      (on ? `<span class="season-mark" style="left:6%;top:78%">${SEASON_DECOR[C.seasonAt(now)]}</span><span class="season-mark" style="left:92%;top:88%">${SEASON_DECOR[C.seasonAt(now)]}</span>` : "");
+      (on ? `<span class="season-mark" style="left:5%">${SEASON_DECOR[C.seasonAt(now)]}</span><span class="season-mark" style="left:94%">${SEASON_DECOR[C.seasonAt(now)]}</span>` : "");
   }
   // Rain waters dry beds by itself.
   function letItRain(state, now) {
@@ -763,14 +955,14 @@
   }
   function renderVisitor(state, now) {
     const button = $("#garden-visitor");
-    const visitor = game ? null : C.visitorAt(state, now);
+    const visitor = game || !outside() ? null : C.visitorAt(state, now);
     const key = visitor ? `${visitor.id}|${visitor.window}` : "";
     if (button.dataset.key === key) return;
     button.dataset.key = key;
     button.hidden = !visitor;
     if (!visitor) return;
     button.style.left = `${visitor.x}%`;
-    button.style.top = `${visitor.y}%`;
+    button.style.top = belowBubble(visitor.y);
     button.querySelector("span").textContent = visitor.icon;
     button.setAttribute("aria-label", `Besuch: ${visitor.name}. Antippen für dein Album`);
   }
@@ -778,6 +970,8 @@
     const now = Date.now();
     const visitor = C.visitorAt(api.getState(), now);
     if (!visitor) return;
+    // Its place now: the visitor is gone once the album has it.
+    const spot = $("#garden-visitor").getBoundingClientRect();
     let result = null;
     api
       .save((latest) => {
@@ -786,6 +980,7 @@
       .then(() => {
         if (result === "gone") return;
         effect(visitor.x, visitor.y - 6, result === "new" ? "🌟" : "💛");
+        if (result === "new") fly(spot, visitor.icon, dockButton("room"));
         status(
           result === "new"
             ? `Neu in deinem Album: ${visitor.name}! ${visitor.icon}`
@@ -793,30 +988,38 @@
         );
       });
   }
+  const openVisitors = (state) => C.VISITORS.filter((x) => C.isDiscovered(state, x.from));
   function renderAlbum(state) {
-    const album = $("#album");
-    album.hidden = !C.isDiscovered(state, "album");
-    if (album.hidden) return;
-    const open = C.VISITORS.filter((x) => C.isDiscovered(state, x.from));
+    const open = openVisitors(state);
     const key = open.map((x) => `${x.id}:${state.album[x.id] || 0}`).join();
-    const grid = $("#album-grid");
-    if (grid.dataset.key === key) return;
-    grid.dataset.key = key;
+    const album = $("#album");
+    if (album.dataset.key === key) return;
+    album.dataset.key = key;
     const seen = open.filter((x) => state.album[x.id]).length;
     $("#album-count").textContent = `${seen} von ${open.length}`;
-    grid.innerHTML = open
+    album.innerHTML = open
       .map((x) =>
         state.album[x.id]
-          ? `<li class="sticker seen"><span class="sticker-icon" aria-hidden="true">${x.icon}</span><span>${x.name}</span>${state.album[x.id] > 1 ? `<small>${state.album[x.id]}× da</small>` : ""}</li>`
-          : `<li class="sticker"><span class="sticker-icon" aria-hidden="true">❓</span><span>Wer fehlt noch?</span><small>${x.hint}</small></li>`,
+          ? `<button class="tile sticker seen" data-animal="${x.id}"><span class="tile-icon" aria-hidden="true">${x.icon}</span><span class="tile-name">${x.name}</span></button>`
+          : `<button class="tile sticker" data-animal="${x.id}"><span class="tile-icon" aria-hidden="true">❓</span><span class="tile-name">Wer fehlt noch?</span></button>`,
       )
       .join("");
   }
+  function tellAnimal(id) {
+    const animal = C.VISITORS.find((x) => x.id === id);
+    const times = api.getState().album[id];
+    status(
+      !times
+        ? `Wer fehlt noch? ${animal.hint} 🔍`
+        : times === 1
+          ? `${animal.icon} ${animal.name} war schon einmal da.`
+          : `${animal.icon} ${animal.name} war schon ${times}-mal da.`,
+    );
+  }
   /* Kitchen: tap foods into the pot (up to three), then cook. */
   function renderKitchen(state) {
+    if (!C.isDiscovered(state, "kitchen")) return;
     const kitchen = $("#kitchen");
-    kitchen.hidden = !C.isDiscovered(state, "kitchen");
-    if (kitchen.hidden) return;
     // Foods in the pot are taken from the larder only when cooking; what was
     // eaten meanwhile falls out of the pot again.
     const kept = [];
@@ -839,26 +1042,35 @@
       ? crops
           .map(
             (crop) =>
-              `<button class="food-button" data-cook="${crop.id}" ${left(crop.id) <= 0 || pot.length >= 3 ? "disabled" : ""} aria-label="${crop.name} in den Topf, ${left(crop.id)} übrig"><span aria-hidden="true">${crop.icon}</span><b>${left(crop.id)}</b></button>`,
+              `<button class="tile food-button" data-cook="${crop.id}" ${left(crop.id) <= 0 || pot.length >= 3 ? "disabled" : ""} aria-label="${crop.name} in den Topf, ${left(crop.id)} übrig"><span class="tile-icon" aria-hidden="true">${crop.icon}</span><b>${left(crop.id)}</b></button>`,
           )
-          .join("")
+          .join("") + shelfRest(crops.length, 5)
       : '<p class="food-empty">Ernte erst etwas, dann kannst du kochen. 🌱</p>';
     $("#cook").disabled = pot.length < 2;
     $("#empty-pot").disabled = !pot.length;
     $("#cookbook").innerHTML = recipes
-      .map((x) => {
-        const icons = x.needs.map((id) => C.CROPS.find((c) => c.id === id).icon).join(" + ");
-        return state.recipes.includes(x.id)
-          ? `<li class="recipe known"><span class="recipe-icon" aria-hidden="true">${x.icon}</span><strong>${x.name}</strong><span>${icons}</span></li>`
-          : `<li class="recipe"><span class="recipe-icon" aria-hidden="true">❓</span><strong>Geheimrezept</strong><span>${x.needs.length} Zutaten, mit ${C.CROPS.find((c) => c.id === x.needs[0]).icon} …</span></li>`;
-      })
+      .map((x) =>
+        state.recipes.includes(x.id)
+          ? `<button class="tile recipe known" data-recipe="${x.id}"><span class="tile-icon" aria-hidden="true">${x.icon}</span><span class="tile-name">${x.name}</span></button>`
+          : `<button class="tile recipe" data-recipe="${x.id}"><span class="tile-icon" aria-hidden="true">❓</span><span class="tile-name">Geheimrezept</span></button>`,
+      )
       .join("");
+  }
+  function tellRecipe(id) {
+    const recipe = C.RECIPES.find((x) => x.id === id);
+    const icons = recipe.needs.map((need) => cropById(need).icon);
+    status(
+      api.getState().recipes.includes(id)
+        ? `${recipe.name} ${recipe.icon} = ${icons.join(" + ")}`
+        : `Geheimrezept: ${icons.length} Zutaten, mit ${icons[0]} …`,
+    );
   }
   function addToPot(id) {
     if (pot.length >= 3) return;
     pot = [...pot, id];
     renderKitchen(api.getState());
-    status(pot.length === 1 ? "Im Topf! Was kommt noch dazu? 🍳" : "Noch etwas dazu – oder kochen!");
+    if (pot.length === 1) status("Im Topf! Was kommt noch dazu? 🍳");
+    else status("Noch etwas dazu – oder kochen!", "stove");
   }
   function cookPot() {
     const foods = [...pot];
@@ -870,7 +1082,9 @@
       .then(() => {
         if (outcome.result === "dish") {
           pot = [];
-          renderKitchen(api.getState());
+          // The dish stands on the table, ready for Momo.
+          side.kitchen = "eat";
+          render();
           effect(momoX, momoY - 30, outcome.recipe.icon);
           status(
             outcome.first
@@ -893,27 +1107,33 @@
   }
   /* Playing with Momo */
   function renderFun(state) {
-    const panel = $("#fun-panel");
     const tricks = C.learnedTricks(state);
-    const hide = C.isDiscovered(state, "hide");
-    const pick = C.isDiscovered(state, "catch");
-    const learn = C.isDiscovered(state, "tricks");
-    panel.hidden = !hide && !pick && !learn;
-    const key = `${hide}|${pick}|${learn}|${tricks.map((x) => x.id).join()}|${Boolean(game)}|${state.play.best}|${state.wardrobe.owned.includes("ball")}`;
-    if (panel.dataset.key === key) return;
-    panel.dataset.key = key;
-    const next = C.TRICKS.find((x) => !tricks.includes(x));
-    $("#fun-buttons").innerHTML = [
-      hide ? `<button class="fun-button" data-fun="hide" ${game ? "disabled" : ""}><span aria-hidden="true">🌳</span> Verstecken</button>` : "",
-      pick ? `<button class="fun-button" data-fun="catch" ${game ? "disabled" : ""}><span aria-hidden="true">🥕</span> Möhren pflücken${state.play.best ? `<small>Rekord: ${state.play.best}</small>` : ""}</button>` : "",
-      ...tricks.map((x) => `<button class="fun-button" data-trick="${x.id}" ${game ? "disabled" : ""}><span aria-hidden="true">${x.icon}</span> ${x.name}</button>`),
-    ].join("");
-    $("#trick-note").hidden = !learn || !next;
-    $("#trick-note").textContent = !next
-      ? ""
-      : state.wardrobe.owned.includes("ball")
-        ? `Spiel Ball mit Momo: Nach ${next.balls - state.play.balls > 1 ? `${next.balls - state.play.balls} Würfen` : "einem Wurf"} kann er ${next.name}! ${next.icon}`
-        : "Mit dem Ball aus der Schatzkiste lernt Momo Kunststücke. ⚽";
+    const ball = state.wardrobe.owned.includes("ball");
+    const learn = C.isDiscovered(state, "tricks") && tricks.length < C.TRICKS.length;
+    const items = [
+      ball && ["fun", "ball", "⚽", "Ball"],
+      C.isDiscovered(state, "hide") && ["fun", "hide", "🌳", "Verstecken"],
+      C.isDiscovered(state, "catch") && ["fun", "catch", "🥕", "Pflücken"],
+      ...tricks.map((x) => ["trick", x.id, x.icon, x.name]),
+      learn && ["fun", "next", "❓", "Was noch?"],
+    ].filter(Boolean);
+    const key = `${items.map((x) => x[1]).join()}|${Boolean(game)}`;
+    const list = $("#fun-buttons");
+    if (list.dataset.key === key) return;
+    list.dataset.key = key;
+    list.innerHTML = items
+      .map(
+        ([kind, id, icon, name]) =>
+          `<button class="tile fun-button" data-${kind}="${id}" ${game ? "disabled" : ""}><span class="tile-icon" aria-hidden="true">${icon}</span><span class="tile-sign">${name}</span></button>`,
+      )
+      .join("");
+  }
+  // What Momo learns next by playing ball.
+  function nextTrick(state) {
+    const next = C.TRICKS.find((x) => !C.learnedTricks(state).includes(x));
+    if (!state.wardrobe.owned.includes("ball")) return "Mit dem Ball aus der Schatzkiste lerne ich Kunststücke. ⚽";
+    const left = next.balls - state.play.balls;
+    return `Spiel Ball mit mir! Nach ${left > 1 ? `${left} Würfen` : "einem Wurf"} kann ich ${next.name}. ${next.icon}`;
   }
   function startHide() {
     if (game) return;
@@ -924,7 +1144,7 @@
     $("#garden-game").innerHTML = spots
       .map((spot, i) => `<button class="hide-spot" data-spot="${i}" style="left:${spot.x}%;top:${spot.y}%" aria-label="Versteck ${i + 1}"><span aria-hidden="true">${spot.icon}</span></button>`)
       .join("");
-    status("Momo hat sich versteckt! Wo ist er? Tippe auf einen Baum. 🌳");
+    status("Momo hat sich versteckt! Wo ist er? Tippe auf einen Baum. 🌳", "hide");
     render();
   }
   function lookBehind(index) {
@@ -943,8 +1163,8 @@
     const tries = game.tries;
     api.save((latest) => C.foundMomo(latest, Date.now()));
     endGame();
-    momoX = spot.x;
-    momoY = spot.y + 6;
+    momoX = within(spot.x, ROAM.left, ROAM.right);
+    momoY = within(spot.y + 6, ROAM.top, ROAM.bottom);
     positionMomo();
     $("#garden-momo").classList.add("cheering");
     later(() => $("#garden-momo").classList.remove("cheering"), 1400);
@@ -956,7 +1176,8 @@
     game = { kind: "catch", count: 0, left: C.CATCH_SECONDS, id: 0 };
     $("#garden-game").hidden = false;
     $("#garden-game").innerHTML = `<span class="catch-timer" id="catch-timer" role="timer">⏱ ${game.left}</span><span class="catch-count" id="catch-count">🥕 0</span>`;
-    status("Schnell! Tippe die Möhren an, bevor sie wieder verschwinden. 🥕");
+    const { best } = api.getState().play;
+    status(`Schnell! Tippe die Möhren an! 🥕${best ? ` Dein Rekord: ${best}` : ""}`, "catch");
     render();
     game.tick = setInterval(catchTick, 1000);
     game.spawn = setInterval(spawnCarrot, 750);
@@ -1055,7 +1276,10 @@
       return;
     }
     if (!destination)
-      destination = { x: 18 + Math.random() * 64, y: 70 + Math.random() * 16 };
+      destination = {
+        x: ROAM.left + Math.random() * (ROAM.right - ROAM.left),
+        y: ROAM.top + Math.random() * (ROAM.bottom - ROAM.top),
+      };
     const dx = destination.x - momoX;
     const dy = destination.y - momoY;
     const distance = Math.hypot(dx, dy);
@@ -1085,20 +1309,21 @@
     if (!roam) $("#garden-momo")?.classList.remove("hopping");
   }
   function setActive(value) {
+    const arriving = value && !active;
     active = value;
     if (!active) {
       transientTimers.forEach(clearTimeout);
       transientTimers.clear();
       $("#garden-effects")?.replaceChildren();
       $("#momo-snack")?.classList.remove("biting");
-      chasingBall = false;
       endGame();
       if (drag) endDrag(null);
-      if (selectedBed !== null) {
-        selectedBed = null;
-        $("#seed-picker").hidden = true;
-      }
+      toldNow.clear();
+      // The next visit starts in the garden again.
+      resetPlace("garden");
+      quiet();
     } else render();
+    if (arriving) tell(petNeed(api.getState())[1]);
     sync();
   }
   function init(options) {
