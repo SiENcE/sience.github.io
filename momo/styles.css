@@ -744,6 +744,12 @@ footer .text-button {
   color: #3e5a36;
   margin: 6px 0 4px;
 }
+.extend-noun {
+  margin: 4px 0 0;
+  font-size: 1.6rem;
+  font-weight: 800;
+  color: var(--muted);
+}
 .merk-gap {
   display: inline-block;
   min-width: 1.3em;
@@ -3801,6 +3807,142 @@ body:has(dialog[open]) {
   color: #6f6036;
   font-weight: 700;
   text-align: left;
+}
+/* Gegenteile: every pair found gets its own colour */
+.opposite-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+  gap: 10px;
+  max-width: 600px;
+  margin: 12px auto 0;
+}
+.opposite-grid .opposite-card {
+  width: auto;
+  min-height: 64px;
+  height: auto;
+}
+.opposite-card .choice-caption {
+  display: block;
+  font-size: 1.25rem;
+}
+.opposite-card.picked {
+  border-color: var(--gold);
+  background: #fff1c2;
+  box-shadow: 0 0 0 4px #f6d77a80;
+}
+.opposite-card.paired {
+  opacity: 1;
+  color: #2f3b2a;
+}
+.opposite-card.pair-0 { background: #ffd9d2; border-color: #e88f7d; }
+.opposite-card.pair-1 { background: #d4e9fb; border-color: #6fa8d9; }
+.opposite-card.pair-2 { background: #fff0b8; border-color: #e0bd3c; }
+.opposite-card.pair-3 { background: #dcefd0; border-color: #82b86a; }
+.opposite-card.pair-4 { background: #ead9f6; border-color: #a983cc; }
+.opposite-card.pair-5 { background: #ffe0bf; border-color: #e3a35c; }
+/* Adjektive einsetzen */
+.adj-base {
+  display: inline-block;
+  margin: 6px auto 0;
+  padding: 2px 14px;
+  border-radius: 12px;
+  background: #fff1c2;
+  font-size: 1.3rem;
+  font-weight: 800;
+  color: #3e5a36;
+}
+.adj-row {
+  font-size: 1.8rem;
+}
+.adj-wish {
+  flex-basis: 100%;
+  font-size: 1.1rem;
+  color: var(--muted);
+}
+.adj-row .merk-gap {
+  min-width: 3.2em;
+}
+.adj-help {
+  display: grid;
+  gap: 2px;
+}
+.adj-help[hidden] {
+  display: none;
+}
+.answer-choices .adj-choice {
+  width: auto;
+  min-width: 120px;
+  padding: 0 14px;
+  font-size: 1.35rem;
+}
+/* Sorting words into baskets */
+.sort-chips {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  min-height: 48px;
+  margin: 8px auto;
+  max-width: 600px;
+}
+.sort-chip {
+  padding: 6px 12px;
+  border-radius: 12px;
+  background: #fffef7;
+  border: 2px solid #dce3d1;
+  font-size: 1.15rem;
+  font-weight: 800;
+  letter-spacing: 1px;
+  color: #3e5a36;
+}
+.sort-chip.current {
+  background: #fff1c2;
+  border-color: #f0d27a;
+  font-size: 1.5rem;
+}
+.sort-chip.found {
+  padding: 2px 8px;
+  border-color: #8fb575;
+  background: #e3f0d5;
+  font-size: 1rem;
+  letter-spacing: 0;
+}
+.sort-baskets {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  max-width: 600px;
+  margin: 12px auto 0;
+}
+.sort-basket {
+  display: grid;
+  align-content: start;
+  gap: 8px;
+  min-height: 150px;
+  padding: 12px 8px;
+  border-radius: 20px;
+  background: #f6efe2;
+  border: 3px solid #c4ad8b;
+  box-shadow: 0 4px 0 #0000001a;
+  font-size: 1.2rem;
+  color: #3e5a36;
+}
+.sort-basket small {
+  color: var(--muted);
+}
+.basket-words {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 4px;
+}
+.sort-basket.hint {
+  border-color: var(--gold);
+  background: #fff6dc;
+  box-shadow: 0 0 0 4px #f6d77a80;
+}
+.sort-basket.shake {
+  animation: shake 0.4s ease;
 }
 .tense-help {
   display: grid;

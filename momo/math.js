@@ -1873,7 +1873,7 @@
         {
           ring: `Zähle alles im Kreis „${ring.label}“ – auch die Dinge in der Mitte!`,
           only: "Nur in einem Kreis heißt: nicht in der Mitte.",
-          both: "Die Mitte gehört zu beiden Kreisen.",
+          both: "In beiden Kreisen gleichzeitig heißt: in der Mitte.",
           none: "In keinem Kreis heißt: draußen.",
         }[q.ask],
       );

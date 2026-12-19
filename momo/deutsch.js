@@ -12,7 +12,7 @@
   "use strict";
   const C = window.Wiese;
   const W = C.numberWord;
-  const MODES = ["rhyme", "clap", "syllables", "extend", "spell", "wordtype", "tense", "article", "plural", "abcwords", "capital", "ending"];
+  const MODES = ["rhyme", "clap", "syllables", "extend", "spell", "wordtype", "tense", "article", "plural", "abcwords", "capital", "ending", "fixit", "adjective", "opposite"];
   const same = (text) => ({ text, speech: text });
   const capitalize = (text) => text[0].toUpperCase() + text.slice(1);
   // Probes that prove a word type ("der Hund", "ich laufe", "sehr groß").
@@ -171,9 +171,140 @@
       .join(" ");
     return `${listen("Satz anhören")}<p class="capital-sentence">${words}</p><ul class="type-help" id="capital-help" hidden>${capitalRules(q).map((x) => `<li>${x}</li>`).join("")}</ul>`;
   }
-  // A right tap: the word gets its capital, or the card moves into its slot.
+  /*
+   * Fehler-Detektiv: every word can be tapped; a found mistake is corrected
+   * in place. The rules of the level come first, then they are shown, then
+   * the next wrong word glows. The misspelled words are never spoken.
+   */
+  const FIX_RULES = {
+    small: { text: "Nomen schreibt man groß: Passt der, die oder das davor?", speech: "Nomen schreibt man groß. Passt der, die oder das davor?" },
+    big: { text: "Adjektive und Verben schreibt man klein.", speech: "Adjektive und Verben schreibt man klein." },
+    end: {
+      text: "d oder t, g oder k, b oder p? Verlängere das Wort, dann hörst du es.",
+      speech: "Hörst du nicht genau, wie es sich schreibt? Verlängere das Wort, dann hörst du es.",
+    },
+  };
+  /*
+   * Gegenteile: one word and cards with pictures (the cards are named while
+   * they light up), or a grid of words where two taps make a pair; every
+   * pair found gets its own colour, as on the workbook page.
+   */
+  function oppositeMarkup(q, listen) {
+    const card = (word) =>
+      `<button class="picture-button opposite-card" data-answer="${word}" aria-label="${word}">${q.ask === "one" || q.picture ? `<span class="choice-icon" aria-hidden="true">${q.icons[word]}</span>` : ""}<span class="choice-caption">${word}</span></button>`;
+    if (q.ask === "pairs")
+      return `<div class="opposite-grid" id="opposite-grid">${q.choices.map(card).join("")}</div><p class="merk-tip" id="opposite-help" hidden></p>`;
+    const picture = `<div class="word-picture" id="word-picture" aria-hidden="true">${q.icon}</div>`;
+    return `${picture}${listen("Anhören")}<p class="type-single">${q.word}</p><div class="picture-choices opposite-choices labeled">${q.choices.map(card).join("")}</div>`;
+  }
+  // A pair found: both words get the colour of their pair and stay.
+  function pairReveal(q, root, [a, b]) {
+    const colour = root.querySelectorAll(".opposite-card.paired").length / 2;
+    for (const word of [a, b]) {
+      const card = root.querySelector(`[data-answer="${word}"]`);
+      card.classList.remove("picked", "hint");
+      card.classList.add("paired", `pair-${colour % 6}`);
+      card.disabled = true;
+    }
+  }
+  const partnerOf = (q, word) => q.pairs.find((x) => x.includes(word))?.find((x) => x !== word);
+  function oppositeHint(q, n, picked, root) {
+    const left = [...root.querySelectorAll("[data-answer]:not(:disabled)")].map((x) => x.dataset.answer);
+    if (q.ask === "pairs") {
+      const [a, b] = (picked || "").split("|");
+      const named = b ? same(`${a} und ${b} sind keine Gegenteile.`) : null;
+      let tip;
+      if (n === 1) tip = same("Ein Gegenteil sagt genau das andere: laut – leise. Lies jedes Wort und frag dich: Was ist das Gegenteil?");
+      else if (n === 2 && a) tip = same(`Was ist das Gegenteil von ${a}? Schau dir die Wörter noch einmal an.`);
+      else {
+        const word = left[0];
+        for (const x of [word, partnerOf(q, word)]) root.querySelector(`[data-answer="${x}"]`)?.classList.add("hint");
+        tip = same("Schau, welche zwei Wörter leuchten.");
+      }
+      return { text: [named?.text, tip.text].filter(Boolean).join(" "), speech: [named?.speech, tip.speech].filter(Boolean), replay: null };
+    }
+    const named = picked ? same(`${q.word} und ${picked} sind keine Gegenteile.`) : null;
+    let tip;
+    if (n === 1) tip = same(`Ein Gegenteil sagt genau das andere. Was ist das Gegenteil von ${q.word}?`);
+    else {
+      if (n >= 3) root.querySelector(`[data-answer="${q.answer}"]`)?.classList.add("hint");
+      tip = {
+        text: `Sag es dir vor: ${left.map((x) => `${q.word} – ${x}?`).join(" ")}`,
+        speech: ["Hör zu:", ...left.map((x) => ({ de: `${q.word} – ${x}?`, highlight: `[data-answer="${x}"]` }))],
+      };
+    }
+    return { text: [named?.text, tip.text].filter(Boolean).join(" "), speech: [named?.speech, tip.speech].flat().filter(Boolean), replay: null };
+  }
+  /*
+   * Adjektive einsetzen: a wish-list card with the picture and "ein ___ Buch".
+   * Wrong forms are only shown: the voice says the noun with its article and,
+   * after solving, the right phrase.
+   */
+  function adjectiveMarkup(q, listen) {
+    const given = q.ask === "ending" ? `<p class="adj-base">${q.base}</p>` : "";
+    const wish = q.accusative ? '<span class="adj-wish">Ich wünsche mir</span>' : "";
+    const article = q.article ? `<span>${q.article}</span>` : "";
+    const picture = `<div class="word-picture" id="word-picture" aria-hidden="true">${q.gender === "pl" ? many(q.icon) : q.icon}</div>`;
+    return `${picture}${listen("Anhören")}${given}<p class="noun-row adj-row">${wish}${article}${gapMark}<span>${q.noun}</span></p><div class="merk-tip adj-help" id="adj-help" hidden></div>${buttons(q.choices, "merk-choice adj-choice")}`;
+  }
+  function adjectiveHint(q, n, picked, root) {
+    const named = picked ? same(`„${picked}“ passt nicht.`) : null;
+    if (named) named.speech = "Das passt nicht.";
+    let tip;
+    // In "both" a wrong word needs the picture, a wrong ending the rule.
+    const meaning = q.ask === "which" || (q.ask === "both" && picked && !picked.startsWith(C.adjForm(q.base, "")));
+    if (meaning)
+      tip =
+        n === 1
+          ? same(`Schau dir das Bild an. Wie ${q.gender === "pl" ? "sind" : "ist"} ${q.speech}?`)
+          : same("Frag dich bei jeder Karte: Passt das zum Bild?");
+    else if (n === 1) tip = same(`Sag es leise: der, die oder das ${q.noun}?`);
+    else {
+      const help = root.querySelector("#adj-help");
+      help.innerHTML = (q.accusative
+        ? ["der → einen leisen", "die → eine leise", "das → ein leises", "viele → leise"]
+        : ["der → ein leiser", "die → eine leise", "das → ein leises", "viele → leise"]
+      ).map((x) => `<span>${x}</span>`).join("");
+      help.hidden = false;
+      tip = same(q.rule);
+    }
+    if (n >= 3) root.querySelector(`[data-answer="${q.answer}"]`)?.classList.add("hint");
+    return {
+      text: [named?.text, tip.text].filter(Boolean).join(" "),
+      speech: [named?.speech, tip.speech].flat().filter(Boolean),
+    };
+  }
+  function fixMarkup(q, listen) {
+    const words = q.tokens
+      .map((x, i) => `<button class="word-button" data-answer="${i}" aria-label="${x.shown}">${x.shown}</button>`)
+      .join(" ");
+    const rules = q.levelKinds.map((kind) => `<li>${FIX_RULES[kind].text}</li>`).join("");
+    return `${listen("Anhören")}<p class="capital-sentence">${words}</p><ul class="type-help" id="fix-help" hidden>${rules}</ul>`;
+  }
+  function fixHint(q, n, picked, root) {
+    const word = picked == null ? null : q.tokens[Number(picked)]?.word;
+    const named = word ? { text: `„${word}“ ist richtig geschrieben.`, speech: `${word} ist richtig geschrieben.` } : null;
+    let tip;
+    if (n === 1) {
+      const rules = q.levelKinds.map((kind) => FIX_RULES[kind]);
+      tip = { text: rules.map((x) => x.text).join(" "), speech: rules.map((x) => x.speech) };
+    } else if (n === 2) {
+      root.querySelector("#fix-help").hidden = false;
+      tip = same("Schau dir die Regeln an. Prüfe jedes Wort.");
+    } else {
+      const left = q.answers.filter((x) => !root.querySelector(`[data-answer="${x}"]`)?.classList.contains("found"));
+      root.querySelector(`[data-answer="${left[0]}"]`)?.classList.add("hint");
+      tip = same("Schau, welches Wort leuchtet.");
+    }
+    return {
+      text: [named?.text, tip.text].filter(Boolean).join(" "),
+      speech: [named?.speech, tip.speech].flat().filter(Boolean),
+      replay: null,
+    };
+  }
+  // A right tap: the word gets its capital (or is corrected), or the card moves into its slot.
   function tappedReveal(q, root, value) {
-    if (q.mode === "capital") {
+    if (q.mode === "capital" || q.mode === "fixit") {
       const button = root.querySelector(`[data-answer="${value}"]`);
       const word = q.tokens[Number(value)].word;
       button.textContent = word;
@@ -350,6 +481,26 @@
         ? same("Hör gut zu: Wie endet das Wort?")
         : same("Hör gut zu: Welches Wort ist richtig geschrieben?");
     if (q.mode === "abcwords") return same("Tippe die Wörter in der ABC-Reihenfolge an.");
+    if (q.mode === "opposite")
+      return same(
+        q.ask === "pairs"
+          ? "Finde die Gegenteile! Tippe zwei Wörter an, die zusammengehören."
+          : `Was ist das Gegenteil von ${q.word}?`,
+      );
+    if (q.mode === "adjective")
+      return same(
+        q.ask === "which"
+          ? "Welches Adjektiv passt zum Bild?"
+          : q.ask === "ending"
+            ? `Wie heißt es richtig mit ${q.base}?`
+            : "Welches Wort passt? Achte auch auf die Endung.",
+      );
+    if (q.mode === "fixit")
+      return same(
+        q.errors === 1
+          ? "Hier ist ein Fehler versteckt. Tippe das falsche Wort an."
+          : `Hier sind ${W(q.errors)} Fehler versteckt. Tippe die falschen Wörter an.`,
+      );
     if (q.mode === "capital")
       return same(
         q.sentenceStart
@@ -367,6 +518,7 @@
       return q.sentence
         ? { text: "Hör gut zu: das oder dass?", speech: "Hör gut zu. Welches Wort fehlt im Satz?" }
         : same("Hör gut zu: Was fehlt im Wort?");
+    if (q.mode === "wordtype" && q.ask === "sort") return same("Nomen oder Adjektiv? Tippe für jedes Wort den richtigen Korb an.");
     if (q.mode === "wordtype")
       return same(q.sentence ? "Welche Wortart hat das markierte Wort?" : "Welche Wortart ist das Wort?");
     if (q.mode === "tense")
@@ -378,7 +530,60 @@
           name: "Welche Zeitform ist das?",
         }[q.kind],
       );
+    if (q.phrase) return same("Verlängere mit dem Nomen: Wie endet das Wort?");
     return same("Hör gut zu: Wie endet das Wort?");
+  }
+
+  /*
+   * Sorting into baskets: the words wait in capitals, the first one is marked;
+   * a right tap puts it into its basket in its real spelling (nouns with a
+   * capital), as the workbook asks to write them down.
+   */
+  function sortMarkup(q) {
+    const chips = q.shown
+      .map((word, i) => `<span class="sort-chip${i ? "" : " current"}" data-chip="${i}">${word}</span>`)
+      .join("");
+    const baskets = q.choices
+      .map(
+        (type) =>
+          `<button class="sort-basket" data-answer="${type}" aria-label="${type}, ${q.counts[type]} Wörter"><span class="basket-head"><strong>${type}</strong> <small>(${q.counts[type]})</small></span><span class="basket-words" data-basket="${type}"></span></button>`,
+      )
+      .join("");
+    const help = `<ul class="type-help" id="type-help" hidden>${q.choices.map((x) => `<li>${PROBES[x]}</li>`).join("")}</ul>`;
+    return `<div class="sort-chips" id="sort-chips" aria-live="polite">${chips}</div>${help}<div class="sort-baskets">${baskets}</div>`;
+  }
+  const currentChip = (root) => root.querySelector(".sort-chip.current");
+  function sortReveal(q, root, value) {
+    const chip = currentChip(root);
+    const index = Number(chip.dataset.chip);
+    chip.classList.remove("current");
+    chip.classList.add("found");
+    chip.textContent = q.words[index].word;
+    root.querySelector(`[data-basket="${value}"]`).append(chip);
+    root.querySelectorAll(".sort-basket.hint").forEach((x) => x.classList.remove("hint"));
+    root.querySelector(`[data-chip="${index + 1}"]`)?.classList.add("current");
+  }
+  // Help for the word that waits: the probe with this word, then all probes,
+  // then the right basket glows.
+  function sortHint(q, n, picked, root) {
+    const item = q.words[Number(currentChip(root).dataset.chip)];
+    const shown = item.word.toUpperCase();
+    const named = picked ? { text: `${shown} ist kein ${picked}.`, speech: `${item.word} ist kein ${picked}.` } : null;
+    let tip;
+    if (n === 1)
+      tip = {
+        text: `Mach die Probe: der, die oder das ${shown}? Oder sehr ${shown}?`,
+        speech: ["Mach die Probe.", `der, die oder das ${item.word}?`, `Oder sehr ${item.word}?`],
+      };
+    else {
+      root.querySelector("#type-help").hidden = false;
+      if (n >= 3) root.querySelector(`.sort-basket[data-answer="${item.type}"]`).classList.add("hint");
+      tip = { text: `Es heißt: ${item.probe}.`, speech: `Es heißt: ${item.probe}.` };
+    }
+    return {
+      text: [named?.text, tip.text].filter(Boolean).join(" "),
+      speech: [named?.speech, tip.speech].flat().filter(Boolean),
+    };
   }
 
   function buttons(choices, cls, labels = {}) {
@@ -390,6 +595,9 @@
     if (q.mode === "clap") return clapMarkup(q, listen);
     if (q.mode === "abcwords") return abcWordsMarkup(q);
     if (q.mode === "capital") return capitalMarkup(q, listen);
+    if (q.mode === "fixit") return fixMarkup(q, listen);
+    if (q.mode === "adjective") return adjectiveMarkup(q, listen);
+    if (q.mode === "opposite") return oppositeMarkup(q, listen);
     if (q.mode === "article" || q.mode === "plural") return nounMarkup(q, listen);
     const picture = `<div class="word-picture${q.picture ? "" : " no-picture"}" id="word-picture" aria-hidden="true">${q.picture ? q.icon : "👂"}</div>`;
     if (q.mode === "ending") return endingMarkup(q, listen, picture);
@@ -411,6 +619,7 @@
         return `${listen("Satz anhören")}<p class="spell-sentence" aria-label="Satz mit Lücke">${q.before}${gapMark}${q.after}</p>${help}${buttons(q.choices, "merk-choice")}`;
       return `${picture}${listen("Wort anhören")}<div class="merk-word" aria-label="Wort mit Lücke">${q.before}${gapMark}${q.after}</div>${help}${buttons(q.choices, "merk-choice")}`;
     }
+    if (q.mode === "wordtype" && q.ask === "sort") return sortMarkup(q);
     if (q.mode === "wordtype") {
       const word = `<mark class="type-word">${q.shown}</mark>`;
       const help = `<ul class="type-help" id="type-help" hidden>${q.choices.map((x) => `<li>${PROBES[x]}</li>`).join("")}</ul>`;
@@ -425,7 +634,8 @@
         return `${listen("Satz anhören")}<p class="tense-sentence">${q.sentence}</p>${help}${buttons(q.choices, "merk-choice tense-button", q.labels)}`;
       return `${listen("Sätze anhören")}<p class="tense-present">${q.present}</p><p class="tense-sentence">${q.before} ${gapMark}${q.after === "." ? "" : " "}${q.after}</p>${help}${buttons(q.choices, "merk-choice tense-button")}`;
     }
-    return `${picture}${listen("Wort anhören")}<div class="merk-word" aria-label="Wort mit Lücke">${q.stem}<span class="merk-gap" data-reveal>?</span></div><p class="merk-tip" id="extend-help" hidden></p>${buttons(q.choices, "merk-choice")}`;
+    const noun = q.phrase ? `<p class="extend-noun">${q.noun} <span aria-hidden="true">→</span></p>` : "";
+    return `${picture}${listen("Wort anhören")}${noun}<div class="merk-word" aria-label="Wort mit Lücke">${q.stem}<span class="merk-gap" data-reveal>?</span></div><p class="merk-tip" id="extend-help" hidden></p>${buttons(q.choices, "merk-choice")}`;
   }
 
   function reveal(q, root, value) {
@@ -436,8 +646,10 @@
       root.querySelector("#syllable-help").hidden = false;
       return;
     }
-    if (q.mode === "abcwords" || q.mode === "capital") return tappedReveal(q, root, value);
+    if (q.mode === "abcwords" || q.mode === "capital" || q.mode === "fixit") return tappedReveal(q, root, value);
+    if (q.mode === "opposite" && q.ask === "pairs") return pairReveal(q, root, value);
     if (q.mode === "article" || q.mode === "plural") return nounReveal(q, root, value);
+    if (q.mode === "wordtype" && q.ask === "sort") return sortReveal(q, root, value);
     if (q.mode === "wordtype") {
       // Now the word shows in its real spelling (nouns with a capital).
       const word = root.querySelector(".type-word");
@@ -449,6 +661,12 @@
     if (!target) return;
     target.textContent = value;
     target.classList.add("found");
+    // Lengthened with the noun: the whole phrase is shown.
+    if (q.mode === "extend" && q.phrase) {
+      const help = root.querySelector("#extend-help");
+      help.textContent = q.said;
+      help.hidden = false;
+    }
   }
 
   function namedPick(q, picked) {
@@ -475,6 +693,10 @@
     if (q.mode === "rhyme") return rhymeHint(q, n, picked, root);
     if (q.mode === "clap") return clapHint(q, n, picked, root);
     if (q.mode === "abcwords" || q.mode === "capital") return tappedHint(q, n, picked, root);
+    if (q.mode === "fixit") return fixHint(q, n, picked, root);
+    if (q.mode === "adjective") return adjectiveHint(q, n, picked, root);
+    if (q.mode === "opposite") return oppositeHint(q, n, picked, root);
+    if (q.mode === "wordtype" && q.ask === "sort") return sortHint(q, n, picked, root);
     let tip;
     if (q.mode === "syllables") {
       if (n === 1)
@@ -544,12 +766,21 @@
       const at = q.long.lastIndexOf(q.end);
       const gapped = `${q.long.slice(0, at)}?${q.long.slice(at + 1)}`;
       const help = root.querySelector("#extend-help");
-      help.textContent = `Verlängert: ${gapped}`;
       help.hidden = false;
-      tip = {
-        text: `Verlängere das Wort! Hör genau hin: ${gapped}`,
-        speech: ["Verlängere das Wort! Hör genau hin:", `${q.long}.`],
-      };
+      if (q.phrase) {
+        const phrase = `${q.article} ${gapped} ${q.noun}`;
+        help.textContent = phrase;
+        tip = {
+          text: `Sag es mit dem Nomen! Hör genau hin: ${phrase}`,
+          speech: ["Sag es mit dem Nomen! Hör genau hin:", `${q.said}.`],
+        };
+      } else {
+        help.textContent = `Verlängert: ${gapped}`;
+        tip = {
+          text: `Verlängere das Wort! Hör genau hin: ${gapped}`,
+          speech: ["Verlängere das Wort! Hör genau hin:", `${q.long}.`],
+        };
+      }
     }
     const named = namedPick(q, picked);
     return {

@@ -129,10 +129,13 @@
     { id: "spell", icon: "🔍", title: "Schreib-Detektiv", color: "lavender", grades: { 2: 0, 3: 3, 4: 6 } },
     { id: "capital", icon: "🔠", title: "Groß oder klein?", color: "rose", grades: { 2: 0, 3: 4 } },
     { id: "ending", icon: "🐞", title: "el, en oder er?", color: "sky", grades: { 2: 0, 3: 4 } },
+    { id: "fixit", icon: "🕵️", title: "Fehler-Detektiv", color: "lavender", grades: { 2: 0, 3: 3 } },
     { id: "wordtype", icon: "🏷️", title: "Wortarten", color: "sky", grades: { 2: 0, 3: 3, 4: 6 } },
     { id: "tense", icon: "⏳", title: "Zeitformen", color: "rose", grades: { 3: 0, 4: 3 } },
     { id: "article", icon: "🏷️", title: "der, die, das", color: "mint", grades: { 1: 0, 2: 2 } },
     { id: "plural", icon: "🍒", title: "Einzahl und Mehrzahl", color: "peach", grades: { 1: 0, 2: 1 } },
+    { id: "opposite", icon: "⚖️", title: "Gegenteile", color: "mint", grades: { 1: 0, 2: 2 } },
+    { id: "adjective", icon: "🎁", title: "Adjektive einsetzen", color: "yellow", grades: { 2: 0, 3: 5 } },
     { id: "tenfold", icon: "📦", title: "Immer zehn", color: "peach", grades: { 2: 0, 3: 2, 4: 4 } },
     { id: "placetable", icon: "🧱", title: "Stellentafel", color: "sky", grades: { 2: 0, 3: 2, 4: 5 } },
     { id: "lay", icon: "🔘", title: "Zahlen legen", color: "mint", grades: { 2: 0, 3: 2, 4: 5 } },
@@ -178,7 +181,7 @@
       title: "Richtig schreiben",
       report: "Rechtschreiben",
       color: "yellow",
-      games: ["syllables", "extend", "merk", "spell", "capital", "ending"],
+      games: ["syllables", "extend", "merk", "spell", "capital", "ending", "fixit"],
     },
     {
       id: "grammar",
@@ -187,7 +190,7 @@
       title: "Wörter und Sätze",
       report: "Wortarten & Zeitformen",
       color: "sky",
-      games: ["article", "plural", "wordtype", "tense"],
+      games: ["article", "plural", "opposite", "wordtype", "adjective", "tense"],
     },
     {
       id: "memory",
@@ -1205,6 +1208,8 @@
         choices: 2,
         label: "alles, ohne Bild",
       },
+      { ends: ["d", "t", "g", "k", "b", "p"], phrase: true, choices: 2, label: "mit Nomen: Wasser – das flüssige Wasser" },
+      { ends: ["d", "t", "g", "k", "b", "p"], phrase: "mix", kinds: ["noun", "adjective"], picture: false, choices: 2, label: "alles gemischt, ohne Bild" },
     ],
     // Spelling rules: which letters fill the gap? Never spoken as letters.
     spell: [
@@ -1233,6 +1238,17 @@
       { min: 1, max: 2, tricky: true, label: "Achtung: das Schwimmen, die Freude" },
       { min: 2, max: 4, names: true, start: true, tricky: true, label: "alles gemischt" },
     ],
+    // Find the mistakes in a phrase: a noun in lower case ("small"), an
+    // adjective or verb with a capital ("big"), a letter one hears only when
+    // lengthening ("end": flüssike, Hunt).
+    fixit: [
+      { kinds: ["small"], errors: 1, max: 3, label: "ein Nomen klein geschrieben" },
+      { kinds: ["small", "big"], errors: 1, max: 3, label: "groß oder klein?" },
+      { kinds: ["end"], errors: 1, max: 3, label: "verlängern: Hunt oder Hund?" },
+      { kinds: ["small", "big", "end"], errors: 1, max: 4, label: "alles gemischt" },
+      { kinds: ["small", "big", "end"], errors: 2, max: 4, label: "zwei Fehler" },
+      { kinds: ["small", "big", "end"], errors: 2, min: 4, max: 4, label: "zwei Fehler, längere Wortgruppen" },
+    ],
     // Words with -el, -en, -er at the end ("Ich höre nur Regn"): the ending in
     // the gap, or the right spelling among Vogel, Vogl, Vogle.
     ending: [
@@ -1256,6 +1272,26 @@
     ],
     // Singular and plural: one or many, the plural (also with umlaut), the
     // singular, the plural with its article.
+    // Opposites: pick the opposite of a word ("one"), then find the pairs in a
+    // grid of words ("pairs", like the workbook table).
+    opposite: [
+      { ask: "one", choices: 3, label: "Was ist das Gegenteil? mit Bild" },
+      { ask: "one", choices: 4, label: "vier Karten" },
+      { ask: "pairs", pairs: 3, picture: true, choices: 6, label: "Paare finden, mit Bild" },
+      { ask: "pairs", pairs: 4, choices: 8, label: "vier Paare: flüssig – fest" },
+      { ask: "pairs", pairs: 5, choices: 10, label: "fünf Paare" },
+      { ask: "pairs", pairs: 6, choices: 12, label: "sechs Paare" },
+    ],
+    // Adjectives on a wish list: which one fits (ask "which"), which ending
+    // ("ending"), or both; the last level asks the accusative.
+    adjective: [
+      { ask: "which", choices: 3, label: "Welches Adjektiv passt? ein süßer Honig" },
+      { ask: "which", choices: 4, label: "Welches Adjektiv passt? vier Karten" },
+      { ask: "ending", plural: false, choices: 3, label: "die Endung: ein leiser, eine leise, ein leises" },
+      { ask: "ending", plural: true, choices: 3, label: "Endung, auch viele: bequeme Turnschuhe" },
+      { ask: "both", plural: true, choices: 4, label: "Adjektiv und Endung" },
+      { ask: "ending", plural: true, accusative: true, choices: 4, label: "Ich wünsche mir einen leisen …" },
+    ],
     plural: [
       { asks: ["count"], picture: true, choices: 2, label: "eins oder viele?" },
       { asks: ["plural"], picture: true, choices: 3, label: "Mehrzahl finden: Hund – Hunde" },
@@ -1267,9 +1303,9 @@
     ],
     wordtype: [
       { types: ["N", "V"], picture: true, choices: 2, label: "Nomen oder Verb? mit Bild" },
-      { types: ["N", "A"], picture: true, choices: 2, label: "Nomen oder Adjektiv? mit Bild" },
+      { types: ["N", "A"], picture: true, choices: 2, sort: [3, 3], label: "Nomen oder Adjektiv? mit Bild, auch sortieren" },
       { types: ["N", "V", "A"], picture: true, choices: 3, label: "Nomen, Verb, Adjektiv" },
-      { types: ["N", "V", "A"], picture: false, choices: 3, label: "ohne Bild" },
+      { types: ["N", "V", "A"], picture: false, choices: 3, sort: [4, 5], label: "ohne Bild, auch sortieren" },
       { types: ["N", "V", "A"], sentence: true, choices: 3, label: "im Satz" },
       { types: ["N", "V", "A", "P"], sentence: true, choices: 4, label: "im Satz, auch Pronomen" },
       { types: ["N", "V", "A", "P"], sentence: true, tricky: true, choices: 4, label: "Achtung: das Schwimmen, beim Lesen" },
@@ -2299,6 +2335,22 @@
     ["🤒", "krank", "kranke", "adjective"], ["🦛", "plump", "plumpe", "adjective"],
   ];
   /*
+   * Lengthening with a noun (workbook page "Wir üben richtig schreiben":
+   * "Wasser → flüssi g/k → das flüssige Wasser"): [icon, adjective, article,
+   * noun]. With der, die or das the adjective gets an e, so the ending can be
+   * heard. Many end in -ig; "weit" and "breit" end in t either way.
+   */
+  const EXTEND_PHRASES = [
+    ["💧", "flüssig", "das", "Wasser"], ["🛤️", "breit", "der", "Weg"], ["🤒", "krank", "das", "Kind"],
+    ["🏙️", "fremd", "die", "Stadt"], ["👧", "mutig", "das", "Mädchen"], ["👖", "weit", "die", "Hose"],
+    ["🤡", "lustig", "der", "Clown"], ["🦉", "klug", "die", "Eule"], ["🐻", "stark", "der", "Bär"],
+    ["🐭", "flink", "die", "Maus"], ["🦁", "wild", "der", "Löwe"], ["🏰", "alt", "die", "Burg"],
+    ["🍦", "kalt", "das", "Eis"], ["🎈", "rund", "der", "Ballon"], ["🎨", "bunt", "das", "Bild"],
+    ["🍋", "gelb", "die", "Zitrone"], ["🐞", "winzig", "der", "Käfer"], ["🦒", "riesig", "die", "Giraffe"],
+    ["☀️", "sonnig", "der", "Tag"], ["😢", "traurig", "der", "Junge"], ["🧸", "lieb", "der", "Teddy"],
+    ["🍬", "klebrig", "das", "Bonbon"], ["🐘", "plump", "der", "Elefant"],
+  ];
+  /*
    * Spelling detective: [icon, word with the [gap], related word]. The
    * other choice comes from the rule (nn ↔ n, ie ↔ i, ck ↔ k, tz ↔ z,
    * ä ↔ e, äu ↔ eu, ss ↔ ß, dass ↔ das). Choices are never spoken.
@@ -2573,6 +2625,38 @@
     ["💪", "stark", "A", "sehr stark"], ["🔵", "rund", "A", "ganz rund"],
   ];
   /*
+   * Sorting into baskets (workbook page "Wir üben richtig schreiben":
+   * SCHWESTER • SCHWARZ • SCHNELL …). The words of a group start alike, so
+   * only the word type tells them apart; they are shown in capitals.
+   */
+  const WORDTYPE_SORT = [
+    {
+      nouns: ["die Schwester", "die Schere", "die Schrift", "der Schnee", "die Schule", "der Schrank", "das Schaf", "der Schuh"],
+      adjectives: ["schwarz", "schnell", "schwer", "schlau", "schön", "schief", "schmal"],
+    },
+    {
+      nouns: ["der Stern", "der Stuhl", "die Straße", "der Stein", "der Stift", "der Stiefel"],
+      adjectives: ["stark", "still", "steil", "stolz", "streng", "stumpf"],
+    },
+    {
+      nouns: ["der Spiegel", "die Spinne", "das Spiel", "der Spaß", "die Spur", "der Spatz"],
+      adjectives: ["spitz", "spät", "spannend", "sparsam", "spaßig"],
+    },
+    {
+      nouns: ["die Klasse", "das Kleid", "die Klingel", "der Klee", "das Klavier", "die Klette"],
+      adjectives: ["klein", "klug", "klar", "klebrig", "klitzeklein"],
+    },
+    {
+      nouns: ["die Flasche", "der Fluss", "die Flöte", "die Fliege", "der Flügel", "das Floß"],
+      adjectives: ["flach", "flink", "flüssig", "flauschig", "fleißig"],
+    },
+    {
+      nouns: ["das Gras", "der Grill", "die Gruppe", "die Großmutter", "die Grenze", "der Griff"],
+      adjectives: ["groß", "grün", "grau", "grob", "grimmig"],
+    },
+  ];
+
+  /*
    * Sentences with tagged words: [word|type]. "Nv" is a verb used as a noun
    * (das Schwimmen), "Ng" a noun for a feeling or thought (die Freude); both
    * only on the tricky levels.
@@ -2662,6 +2746,247 @@
    * Tags: [Lea|E] a name, [Schwimmen|Nv] a verb used as a noun, [Freude|Ng]
    * a feeling or thought. The child sees the sentence in lower case.
    */
+  /*
+   * Fehler-Detektiv (workbook page "Wir üben richtig schreiben", task 3:
+   * "meine schwester schneidet", "flüssike Limonade", "eine Fremde schrift").
+   * Phrases written correctly; tagged words may get a mistake: [word|N] a
+   * noun, A an adjective, V a verb. (g) marks a letter that is heard clearly
+   * only in the lengthened word, given after a second bar when the letter is
+   * at the end: [Hun(d)|N|Hunde]. A swapped letter must not make a real word.
+   */
+  const FIX_PHRASES = [
+    "meine [Schwester|N] [schnei(d)et|V]", "die [flüssi(g)e|A] [Limonade|N]", "eine [frem(d)e|A] [Schrift|N]",
+    "der [erste|A] [Schnee|N]", "der [Hun(d)|N|Hunde] [bellt|V]", "das [Kin(d)|N|Kinder] [lacht|V]",
+    "ein [lusti(g)er|A] [Clown|N]", "ein [run(d)er|A] [Ball|N]", "das [Bil(d)|N|Bilder] [ist|V] [bunt|A]",
+    "der [Zu(g)|N|Züge] [fährt|V] [schnell|A]", "die [Bur(g)|N|Burgen] [ist|V] [alt|A]", "ein [gel(b)es|A] [Klei(d)|N|Kleider]",
+    "die [flin(k)e|A] [Maus|N]", "das [Bro(t)|N|Brote] [schmeckt|V] [lecker|A]", "der [Ber(g)|N|Berge] [ist|V] [hoch|A]",
+    "ein [lie(b)er|A] [Teddy|N]", "die [Han(d)|N|Hände] [ist|V] [kal(t)|A|kalte]", "der [Kor(b)|N|Körbe] [ist|V] [voll|A]",
+    "das [Pfer(d)|N|Pferde] [läuft|V] [schnell|A]", "ein [wil(d)er|A] [Löwe|N]", "meine [Schwester|N] [ist|V] [muti(g)|A|mutige]",
+    "mein [Freun(d)|N|Freunde] [ist|V] [kran(k)|A|kranke]", "das [Geschen(k)|N|Geschenke] [ist|V] [groß|A]", "der [Die(b)|N|Diebe] [rennt|V] weg",
+    "die [klu(g)e|A] [Eule|N]", "ein [star(k)er|A] [Bär|N]", "der [We(g)|N|Wege] [ist|V] [lang|A]",
+    "die [Sonne|N] [scheint|V] [hell|A]", "wir [spielen|V] im [Gras|N]", "die [Katze|N] [schläft|V] [ruhi(g)|A|ruhige]",
+    "das [Fenster|N] [ist|V] [offen|A]", "ein [gel(b)er|A] [Stern|N] [leuchtet|V]",
+  ];
+  // "[Hun(d)|N|Hunde]" → { word: "Hund", type: "N", at: 3, long: "Hunde" }.
+  function parseFix(phrase) {
+    return phrase.split(" ").map((token) => {
+      const tagged = token.match(/^\[([^|\]]+)\|(\w)(?:\|([^\]]+))?\]$/);
+      if (!tagged) return { word: token, type: null, at: -1, long: null };
+      const at = tagged[1].indexOf("(");
+      return { word: tagged[1].replace(/[()]/g, ""), type: tagged[2], at, long: tagged[3] || null };
+    });
+  }
+  const FIX_KINDS = {
+    small: (x) => x.type === "N",
+    big: (x) => x.type === "A" || x.type === "V",
+    end: (x) => x.at >= 0,
+  };
+  function fixWrong(token, kind) {
+    if (kind === "small") return token.word[0].toLowerCase() + token.word.slice(1);
+    if (kind === "big") return token.word[0].toUpperCase() + token.word.slice(1);
+    const letter = token.word[token.at];
+    return token.word.slice(0, token.at) + SOUND_TWINS[letter] + token.word.slice(token.at + 1);
+  }
+  function fixExplain(token, kind) {
+    const word = token.word;
+    if (kind === "small")
+      return { text: `${word} ist ein Nomen: groß.`, speech: [`${word} ist ein Nomen. Nomen schreibt man groß.`] };
+    if (kind === "big") {
+      const name = token.type === "A" ? "Adjektiv" : "Verb";
+      return { text: `${word} ist ein ${name}: klein.`, speech: [`${word} ist ein ${name}. ${name === "Verb" ? "Verben" : "Adjektive"} schreibt man klein.`] };
+    }
+    // The letter is only played as a sound, never named.
+    const letter = token.word[token.at];
+    const long = token.long || word;
+    return {
+      text: token.long ? `${word} – ${long}: Beim Verlängern hört man das ${letter}.` : `${word}: Hier hört man das ${letter}.`,
+      speech: [token.long ? `${word}. Verlängert: ${long}. Da hört man es:` : `${word}. Da hört man es:`, { laut: letter.toUpperCase() }],
+    };
+  }
+  function generateFixit(config, previous, random) {
+    const phrases = FIX_PHRASES.map((phrase) => ({ phrase, tokens: parseFix(phrase) })).filter(({ phrase, tokens }) => {
+      const open = tokens.filter((x) => config.kinds.some((kind) => FIX_KINDS[kind](x)));
+      return phrase !== previous?.key && tokens.length <= config.max && tokens.length >= (config.min || 2) && open.length >= config.errors;
+    });
+    // Every kind of the level equally often: first the kind, then a word.
+    let item;
+    let errors;
+    do {
+      item = pick(phrases, random);
+      errors = [];
+      for (let n = 0; n < config.errors; n++) {
+        const free = (kind) => item.tokens.flatMap((x, i) => (FIX_KINDS[kind](x) && !errors.some((e) => e.index === i) ? [i] : []));
+        const kinds = config.kinds.filter((kind) => free(kind).length);
+        if (!kinds.length) break;
+        const kind = pick(kinds, random);
+        errors.push({ index: pick(free(kind), random), kind });
+      }
+    } while (errors.length < config.errors);
+    errors.sort((a, b) => a.index - b.index);
+    const tokens = item.tokens.map((x, i) => {
+      const error = errors.find((e) => e.index === i);
+      return { word: x.word, shown: error ? fixWrong(x, error.kind) : x.word, kind: error?.kind || null };
+    });
+    const parts = errors.map((e) => fixExplain(item.tokens[e.index], e.kind));
+    const answers = errors.map((e) => String(e.index));
+    return {
+      tokens,
+      answers,
+      taps: tokens.map((_, i) => String(i)),
+      kinds: [...new Set(errors.map((e) => e.kind))],
+      levelKinds: config.kinds,
+      errors: errors.length,
+      answer: answers.join(" "),
+      key: item.phrase,
+      speech: tokens.map((x) => x.word).join(" "),
+      explain: { text: parts.map((x) => x.text).join(" "), speech: parts.flatMap((x) => x.speech) },
+      cue: `Richtig: „${tokens.map((x) => x.word).join(" ")}“`,
+    };
+  }
+  /*
+   * Gegenteile (workbook page "Bist du fit?": flüssig – fest, leise – laut,
+   * hart – weich, leicht – schwer). Every word in only one pair.
+   */
+  const OPPOSITES = [
+    [["laut", "📢"], ["leise", "🤫"]], [["hart", "🪨"], ["weich", "🧸"]], [["leicht", "🪶"], ["schwer", "🏋️"]],
+    [["flüssig", "💧"], ["fest", "🧊"]], [["groß", "🐘"], ["klein", "🐭"]], [["heiß", "🔥"], ["kalt", "❄️"]],
+    [["hell", "☀️"], ["dunkel", "🌑"]], [["voll", "🔋"], ["leer", "🪫"]], [["nass", "💦"], ["trocken", "🏜️"]],
+    [["schnell", "🐆"], ["langsam", "🐌"]], [["alt", "👴"], ["jung", "👶"]], [["süß", "🍬"], ["sauer", "🍋"]],
+    [["traurig", "😢"], ["fröhlich", "😄"]], [["sauber", "🛁"], ["schmutzig", "🐷"]], [["oben", "⬆️"], ["unten", "⬇️"]],
+    [["früh", "🌅"], ["spät", "🌙"]], [["wach", "👀"], ["müde", "😴"]], [["dick", "🎃"], ["dünn", "🥢"]],
+  ];
+  const aloud = (text) => ({ text, speech: text });
+  function generateOpposite(config, previous, random) {
+    const icons = Object.fromEntries(OPPOSITES.flat());
+    if (config.ask === "pairs") {
+      // The workbook's four pairs come first in the pool now and then.
+      const pairs = shuffle(OPPOSITES, random)
+        .slice(0, config.pairs)
+        .map(([a, b]) => [a[0], b[0]]);
+      const words = shuffle(pairs.flat(), random);
+      return {
+        ask: "pairs",
+        pairs,
+        choices: words,
+        answers: words,
+        icons,
+        picture: Boolean(config.picture),
+        answer: pairs.map((x) => x.join("–")).join(" "),
+        key: words.join(" "),
+        speech: null,
+        explain: aloud(pairs.map(([a, b]) => `${a} – ${b}`).join(", ") + "."),
+        cue: `Paare: ${pairs.map(([a, b]) => `${a} – ${b}`).join(", ")}`,
+      };
+    }
+    const pair = pick(OPPOSITES.filter((x) => !x.flat().includes(previous?.word)), random);
+    const [given, wanted] = shuffle(pair, random).map((x) => x[0]);
+    // The other cards come from other pairs, never both words of one pair.
+    const others = shuffle(OPPOSITES.filter((x) => x !== pair), random)
+      .slice(0, config.choices - 1)
+      .map((x) => pick(x, random)[0]);
+    const choices = shuffle([wanted, ...others], random);
+    return {
+      ask: "one",
+      word: given,
+      icon: icons[given],
+      icons,
+      answer: wanted,
+      choices,
+      key: given,
+      speech: [`${given}.`, ...choices.map((x) => ({ de: `${x}?`, highlight: `[data-answer="${x}"]` }))],
+      explain: aloud(`${given} – ${wanted}: Das sind Gegenteile.`),
+      cue: `Wort: „${given}“`,
+    };
+  }
+  /*
+   * Adjektive einsetzen (workbook page "Bist du fit?": a wish list, "ein
+   * spannendes Buch", "eine süße Torte", "blaue Turnschuhe"). [icon, noun,
+   * gender m/f/n/pl, adjective that fits, adjectives that clearly do not].
+   */
+  const ADJ_ITEMS = [
+    ["📖", "Buch", "n", "spannend", ["saftig", "flüssig", "sauer"]],
+    ["🎂", "Torte", "f", "süß", ["leise", "spannend", "schnell"]],
+    ["💐", "Blumenstrauß", "m", "bunt", ["leise", "sauer", "schnell"]],
+    ["👟", "Turnschuhe", "pl", "bequem", ["saftig", "sauer", "flüssig"]],
+    ["🍋", "Zitrone", "f", "sauer", ["leise", "spannend", "schnell"]],
+    ["🚀", "Rakete", "f", "schnell", ["saftig", "sauer", "weich"]],
+    ["🧸", "Teddy", "m", "weich", ["sauer", "spannend", "flüssig"]],
+    ["🍉", "Melone", "f", "saftig", ["leise", "spannend", "schnell"]],
+    ["🐌", "Schnecke", "f", "langsam", ["sauer", "flüssig", "spannend"]],
+    ["🔥", "Feuer", "n", "heiß", ["sauer", "leise", "weich"]],
+    ["🧊", "Eiswürfel", "m", "kalt", ["heiß", "saftig", "spannend"]],
+    ["🐜", "Ameise", "f", "winzig", ["schwer", "riesig", "flüssig"]],
+    ["🎺", "Trompete", "f", "laut", ["saftig", "weich", "sauer"]],
+    ["🦒", "Giraffe", "f", "groß", ["winzig", "flüssig", "sauer"]],
+    ["🌙", "Mond", "m", "rund", ["sauer", "laut", "saftig"]],
+    ["🍯", "Honig", "m", "süß", ["laut", "eckig", "schnell"]],
+    ["💡", "Lampe", "f", "hell", ["sauer", "saftig", "langsam"]],
+    ["🦔", "Igel", "m", "stachelig", ["glatt", "flüssig", "saftig"]],
+    ["🎈", "Luftballon", "m", "leicht", ["schwer", "sauer", "saftig"]],
+    ["🪨", "Stein", "m", "hart", ["weich", "saftig", "flüssig"]],
+    ["🥛", "Milch", "f", "kalt", ["eckig", "laut", "spannend"]],
+    ["🍞", "Brot", "n", "frisch", ["laut", "spannend", "flüssig"]],
+    ["🐱", "Kätzchen", "n", "klein", ["riesig", "flüssig", "sauer"]],
+    ["🧦", "Socken", "pl", "warm", ["sauer", "flüssig", "schnell"]],
+    ["🍒", "Kirschen", "pl", "rot", ["blau", "laut", "eckig"]],
+    ["🌻", "Sonnenblume", "f", "gelb", ["blau", "laut", "sauer"]],
+    ["🚗", "Auto", "n", "schnell", ["saftig", "sauer", "weich"]],
+    ["🛏️", "Bett", "n", "weich", ["sauer", "schnell", "spannend"]],
+    ["🐘", "Elefant", "m", "schwer", ["winzig", "flüssig", "sauer"]],
+    ["🎵", "Lied", "n", "fröhlich", ["saftig", "eckig", "flüssig"]],
+  ];
+  const ADJ_GENDER = { m: "der", f: "die", n: "das", pl: "die" };
+  // Nominative after ein/eine (none in the plural), or accusative after einen/eine/ein.
+  const ADJ_ARTICLE = { nom: { m: "ein", f: "eine", n: "ein", pl: "" }, acc: { m: "einen", f: "eine", n: "ein", pl: "" } };
+  const ADJ_ENDING = { nom: { m: "er", f: "e", n: "es", pl: "e" }, acc: { m: "en", f: "e", n: "es", pl: "e" } };
+  // sauer → saure, dunkel → dunkle: an e falls out before the ending.
+  const ADJ_STEMS = { sauer: "saur", teuer: "teur", dunkel: "dunkl" };
+  const adjForm = (base, ending) => (ADJ_STEMS[base] || (base.endsWith("e") ? base.slice(0, -1) : base)) + ending;
+  function generateAdjective(config, previous, random) {
+    const items = ADJ_ITEMS.map(([icon, noun, gender, word, not]) => ({ icon, noun, gender, word, not })).filter(
+      (x) => (config.plural || x.gender !== "pl") && x.noun !== previous?.noun,
+    );
+    const item = pick(items, random);
+    const kase = config.accusative ? "acc" : "nom";
+    const article = ADJ_ARTICLE[kase][item.gender];
+    const ending = ADJ_ENDING[kase][item.gender];
+    const answer = adjForm(item.word, ending);
+    const ask = config.ask;
+    let choices;
+    if (ask === "which")
+      choices = [answer, ...shuffle(item.not, random).slice(0, config.choices - 1).map((x) => adjForm(x, ending))];
+    else if (ask === "ending") {
+      const endings = config.accusative ? ["er", "en", "e", "es"] : ["er", "e", "es"];
+      choices = [...new Set(endings.map((x) => adjForm(item.word, x)))];
+    } else {
+      // Both: the right word with wrong endings, a wrong word with the right one.
+      const wrongEnds = shuffle(["er", "e", "es"].filter((x) => adjForm(item.word, x) !== answer), random);
+      choices = [answer, ...wrongEnds.map((x) => adjForm(item.word, x)), adjForm(pick(item.not, random), ending)].slice(0, config.choices);
+    }
+    const phrase = [config.accusative ? "Ich wünsche mir" : "", article, answer, item.noun].filter(Boolean).join(" ");
+    const rule = {
+      m: `Es heißt der ${item.noun}. Dann sagt man ${config.accusative ? "einen …en" : "ein …er"}.`,
+      f: `Es heißt die ${item.noun}. Dann sagt man eine …e.`,
+      n: `Es heißt das ${item.noun}. Dann sagt man ein …es.`,
+      pl: `Es sind viele ${item.noun}. Dann endet das Adjektiv auf e.`,
+    }[item.gender];
+    return {
+      ask,
+      icon: item.icon,
+      noun: item.noun,
+      gender: item.gender,
+      base: item.word,
+      article,
+      accusative: Boolean(config.accusative),
+      answer,
+      choices: shuffle(choices, random),
+      key: `${item.noun}|${ask}`,
+      speech: `${ADJ_GENDER[item.gender]} ${item.noun}`,
+      rule,
+      explain: { text: `${phrase}. ${ask === "which" ? `${item.noun}: ${item.word}.` : rule}`, speech: `${phrase}.` },
+      cue: `Richtig: „${phrase}“`,
+    };
+  }
   const CAPITAL_SENTENCES = [
     "Der Hund bellt laut.",
     "Die Katze schläft.",
@@ -3971,7 +4296,44 @@
     };
   }
 
+  // Several words, one basket each: Nomen or Adjektiv (`order` = the baskets in turn).
+  function generateWordSort([nouns, adjectives], previous, random) {
+    const groups = WORDTYPE_SORT.filter((x) => x.nouns[0] !== previous?.group);
+    const group = pick(groups, random);
+    const words = shuffle(
+      [
+        ...shuffle(group.nouns, random)
+          .slice(0, nouns)
+          .map((x) => ({ word: x.split(" ")[1], type: "Nomen", probe: x })),
+        ...shuffle(group.adjectives, random)
+          .slice(0, adjectives)
+          .map((x) => ({ word: x, type: "Adjektiv", probe: `sehr ${x}` })),
+      ],
+      random,
+    );
+    const list = (type) => words.filter((x) => x.type === type).map((x) => x.word);
+    return {
+      ask: "sort",
+      group: group.nouns[0],
+      words,
+      shown: words.map((x) => x.word.toUpperCase()),
+      order: words.map((x) => x.type),
+      choices: ["Nomen", "Adjektiv"],
+      counts: { Nomen: nouns, Adjektiv: adjectives },
+      answer: words.map((x) => x.word).join(" "),
+      key: words.map((x) => x.word).join(" "),
+      speech: null,
+      explain: {
+        text: `Nomen: ${list("Nomen").join(", ")}. Adjektive: ${list("Adjektiv").join(", ")}. Nomen schreibt man groß, Adjektive klein.`,
+        speech: "Nomen schreibt man groß, Adjektive klein.",
+      },
+      cue: `Wörter: ${words.map((x) => x.word).join(", ")}`,
+    };
+  }
   function generateWordtype(config, previous, random) {
+    // Some tasks of a level sort several words at once, never two in a row.
+    if (config.sort && previous && previous.ask !== "sort" && random() < 0.35)
+      return generateWordSort(config.sort, previous, random);
     const names = (type) => WORD_TYPES[type].name;
     let item;
     if (config.sentence) {
@@ -6161,6 +6523,9 @@
     if (mode === "spell") return generateSpell(config, previous, random);
     if (mode === "abcwords") return generateAbcWords(config, previous, random);
     if (mode === "capital") return generateCapital(config, previous, random);
+    if (mode === "fixit") return generateFixit(config, previous, random);
+    if (mode === "adjective") return generateAdjective(config, previous, random);
+    if (mode === "opposite") return generateOpposite(config, previous, random);
     if (mode === "ending") return generateEnding(config, previous, random);
     if (mode === "rhyme") return generateRhyme(config, previous, random);
     if (mode === "clap") return generateClap(config, previous, random);
@@ -7440,6 +7805,34 @@
       };
     }
     if (mode === "extend") {
+      // With a noun: "Wasser → flüssi?" is lengthened to "das flüssige Wasser".
+      if (config.phrase === true || (config.phrase === "mix" && random() < 0.5)) {
+        const pool = EXTEND_PHRASES.map(([icon, word, article, noun]) => ({ icon, word, article, noun, end: word.at(-1) })).filter(
+          (x) => config.ends.includes(x.end) && x.word !== previous?.word,
+        );
+        // Every ending equally often (most words end in -ig).
+        const end = pick([...new Set(pool.map((x) => x.end))], random);
+        const item = pick(pool.filter((x) => x.end === end), random);
+        const long = `${item.word}e`;
+        const said = `${item.article} ${long} ${item.noun}`;
+        return {
+          ...item,
+          phrase: true,
+          long,
+          said,
+          stem: item.word.slice(0, -1),
+          key: item.word,
+          picture: config.picture !== false,
+          answer: end,
+          choices: shuffle([end, SOUND_TWINS[end]], random),
+          speech: `${item.noun}: ${item.word}.`,
+          explain: {
+            text: `${capitalize(said)}: Beim Verlängern hört man das ${end}.`,
+            speech: [`${capitalize(said)}. Da hört man es:`, { laut: end.toUpperCase() }],
+          },
+          cue: `Wort: „${item.word}“ – verlängert: „${said}“`,
+        };
+      }
       const item = pick(
         EXTEND_WORDS.map(([icon, word, long, kind]) => ({ icon, word, long, kind, end: word.at(-1) })).filter(
           (x) => config.kinds.includes(x.kind) && config.ends.includes(x.end) && x.word !== previous?.word,
@@ -7649,7 +8042,7 @@
         text = `Wie viele Dinge sind nur im Kreis „${ring.label}“?`;
       } else if (kind === "both") {
         answer = placed.filter((x) => x.zone === "both").length;
-        text = "Wie viele Dinge sind in beiden Kreisen?";
+        text = "Wie viele Dinge sind in beiden Kreisen gleichzeitig?";
       } else {
         answer = placed.filter((x) => x.zone === "none").length;
         text = "Wie viele Dinge sind in keinem Kreis?";
@@ -7657,7 +8050,7 @@
       const where = {
         ring: `im Kreis „${ring.label}“`,
         only: `nur im Kreis „${ring.label}“`,
-        both: "in beiden Kreisen",
+        both: "in beiden Kreisen gleichzeitig",
         none: "in keinem Kreis",
       }[kind];
       return {
@@ -8905,14 +9298,21 @@
     VENN_SETS,
     SYLLABLE_WORDS,
     EXTEND_WORDS,
+    EXTEND_PHRASES,
     SPELL_WORDS,
     WORD_TYPES,
     NOUNS,
     NOUN_GROUPS,
     WORDTYPE_WORDS,
+    WORDTYPE_SORT,
     WORDTYPE_SENTENCES,
     ABC_WORDS,
     CAPITAL_SENTENCES,
+    FIX_PHRASES,
+    ADJ_ITEMS,
+    OPPOSITES,
+    adjForm,
+    parseFix,
     ENDING_WORDS,
     TENSE_VERBS,
     UNIT_PAIRS,

@@ -801,20 +801,44 @@
     return `<div class="sequence-cards">${items.map((word) => `<span class="sequence-card">${word}</span>`).join("")}</div>`;
   }
 
+  /*
+   * Gegenteile: the first tap picks a word, the second one a partner. A
+   * right pair stays in its colour; a wrong one counts as a mistake and the
+   * pick is undone. Tapping the picked word again puts it back.
+   */
+  function pairTap(word, button) {
+    const q = game.question;
+    const picked = game.picked;
+    if (!picked || picked === word) {
+      $$("#task-area .opposite-card.picked").forEach((card) => card.classList.remove("picked"));
+      game.picked = picked === word ? null : word;
+      if (game.picked) button.classList.add("picked");
+      return;
+    }
+    game.picked = null;
+    $$("#task-area .opposite-card.picked").forEach((card) => card.classList.remove("picked"));
+    if (!q.pairs.some((pair) => pair.includes(picked) && pair.includes(word))) return mistake(null, button, `${picked}|${word}`);
+    viewFor(game.mode).reveal(q, $("#task-area"), [picked, word]);
+    game.filled.push(picked, word);
+    if (game.filled.length === q.choices.length) return solved();
+  }
   function answer(letter, button) {
     if (!game || game.answered) return;
     const q = game.question;
-    if (["abcwords", "capital", "story"].includes(game.mode)) {
-      // Word cards in ABC order, pictures in their order, or the words of a
-      // sentence that get a capital.
-      const cards = game.mode !== "capital";
+    if (game.mode === "opposite" && q.ask === "pairs") return pairTap(letter, button);
+    const baskets = q.ask === "sort" && game.mode === "wordtype";
+    if (["abcwords", "capital", "fixit", "story"].includes(game.mode) || baskets) {
+      // Word cards in ABC order, pictures in their order, words sorted into
+      // baskets in turn, or the words of a sentence that get a capital.
+      const cards = game.mode !== "capital" && game.mode !== "fixit";
       const right = cards
         ? letter === q.order[game.filled.length]
         : q.answers.includes(letter) && !game.filled.includes(letter);
       if (!right) return mistake(cards ? null : button, button, letter);
       viewFor(game.mode).reveal(q, $("#task-area"), letter);
       game.filled.push(letter);
-      button.disabled = true;
+      // A basket takes more than one word.
+      if (!baskets) button.disabled = true;
       if (game.filled.length === (cards ? q.order : q.answers).length) return solved();
       $("#task-area [data-answer]:not(:disabled)")?.focus({ preventScroll: true });
       return;
