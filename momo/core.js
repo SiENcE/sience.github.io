@@ -8966,6 +8966,7 @@
     full: "Ich bin pappsatt! Heb das Futter für später auf.",
     cook: "Tippe zwei oder drei Sachen in den Topf!",
     stove: "Noch etwas dazu? Oder tippe auf Kochen!",
+    recipe: "Neue Rezepte lerne ich, wenn du Sterne sammelst!",
     chest: "Was ziehe ich an? Tippe drauf!",
     hide: "Wo bin ich? Tippe auf einen Baum!",
     catch: "Schnell! Tippe die Möhren an!",
@@ -9110,15 +9111,17 @@
     { id: "pie", icon: "🥧", name: "Kürbiskuchen", one: "einen Kürbiskuchen", from: "pie", needs: ["pumpkin", "apple", "carrot"], full: 50, joy: 30 },
   ];
   const sameFoods = (a, b) => [...a].sort().join() === [...b].sort().join();
-  // Cooking the foods in the pot: { result: "dish", recipe, first } or { result: "nothing" | "missing" }.
+  // Cooking the foods in the pot: { result: "dish", recipe, first },
+  // { result: "locked" } (a recipe of a later step) or { result: "nothing" | "missing" }.
   function cook(state, foods) {
     if (!discovered(state, "kitchen") || foods.length < 2 || foods.length > 3) return { result: "nothing" };
     const counts = {};
     for (const id of foods) counts[id] = (counts[id] || 0) + 1;
     if (Object.entries(counts).some(([id, n]) => !CROPS.some((c) => c.id === id) || (state.food[id] || 0) < n))
       return { result: "missing" };
-    const recipe = RECIPES.find((x) => discovered(state, x.from) && sameFoods(x.needs, foods));
+    const recipe = RECIPES.find((x) => sameFoods(x.needs, foods));
     if (!recipe) return { result: "nothing" };
+    if (!discovered(state, recipe.from)) return { result: "locked" };
     for (const [id, n] of Object.entries(counts)) {
       state.food[id] -= n;
       if (!state.food[id]) delete state.food[id];
@@ -9130,6 +9133,34 @@
   }
   // Anything Momo can eat: crops and dishes.
   const FOODS = [...CROPS, ...RECIPES];
+
+  /*
+   * What it takes to learn the next recipe, told when a mix gives nothing:
+   * the stars still missing in total and the play days with DISCOVER_DAILY
+   * stars each (one discovery per day, in order). null when all are known.
+   */
+  function recipeHint(state, now) {
+    const index = DISCOVERIES.findIndex((x, i) => i >= state.discover.stage && RECIPES.some((r) => r.from === x.id));
+    if (index < 0) return null;
+    const stars = Math.max(0, DISCOVERIES[index].at - state.totalStars);
+    const today = dayKey(now);
+    const tomorrow = state.discover.day === today;
+    const todayNeed = Math.max(0, DISCOVER_DAILY - (state.stats.days[today]?.ok || 0));
+    const days = index - state.discover.stage + 1;
+    const count = (n) => (n === 1 ? "1 Stern" : `${n} Sterne`);
+    const then = "Dann lerne ich ein neues Rezept! ⭐";
+    if (days === 1 && !tomorrow)
+      return stars > DISCOVER_DAILY
+        ? `Sammle noch ${count(stars)}. ${then}`
+        : `Hol heute noch ${count(Math.max(1, stars, todayNeed))}. ${then}`;
+    if (days === 1)
+      return stars > DISCOVER_DAILY ? `Sammle noch ${count(stars)}. ${then}` : `Hol morgen ${count(DISCOVER_DAILY)}. ${then}`;
+    const from = tomorrow ? "ab morgen " : "";
+    // Many missing stars: the total matters most; few: the days do.
+    return stars > days * DISCOVER_DAILY
+      ? `Sammle noch ${count(stars)}, ${from}an ${days} Tagen. ${then}`
+      : `Hol ${from}an ${days} Tagen je ${count(DISCOVER_DAILY)}. ${then}`;
+  }
 
   /* Playing with Momo: hide and seek, picking carrots, tricks. */
   const HIDE_SPOTS = [
@@ -9281,6 +9312,7 @@
     RECIPES,
     FOODS,
     cook,
+    recipeHint,
     hideSpots,
     foundMomo,
     CATCH_SECONDS,

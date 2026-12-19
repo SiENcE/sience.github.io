@@ -1094,10 +1094,17 @@
           return;
         }
         // Nothing is lost: the foods stay in the pot, the child can change them.
+        // A wrong mix tells what it takes to learn the next recipe.
+        const hint = C.recipeHint(api.getState(), Date.now());
         status(
           outcome.result === "missing"
             ? "Davon ist nicht mehr genug da. Nimm etwas aus dem Topf. 🤔"
-            : "Hmm, daraus wird nichts. Probier etwas anderes! 🤔",
+            : outcome.result === "locked"
+              ? `Mmh, das wird bald lecker! ${hint}`
+              : hint
+                ? `Hmm, daraus wird nichts. ${hint}`
+                : "Hmm, daraus wird nichts. Schau ins Rezeptbuch! 📖",
+          outcome.result === "missing" ? null : hint ? "recipe" : null,
         );
         const potBox = $("#pot");
         potBox.classList.remove("shake");
